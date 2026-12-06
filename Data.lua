@@ -1,0 +1,159 @@
+local _, ns = ...
+
+local Data = {}
+ns.Data = Data
+
+-- Same IDs Blizzard_LegacySystem uses. Fallbacks are the 1.60.1 values in case the table moves.
+local consts = Constants and Constants.LegacyConsts or {}
+local FACTION  = consts.LEGACY_REWARD_TRACK_FACTION_ID or 2802
+local CURRENCY = consts.LEGACY_POINTS_TRAIT_CURRENCY_ID or 4225
+local TREE     = consts.LEGACY_TREE_PROFESSIONS_ID or 1187
+
+Data.CURRENCY = CURRENCY
+
+local function classCategory(classFile)
+	return consts["LEGACY_DEFAULT_CATEGORY_" .. (classFile or "")]
+end
+
+function Data:IsUnlocked()
+	return (C_MajorFactions.GetCurrentRenownLevel(FACTION) or 0) > 0
+end
+
+-- Account side: the renown level on the reward track is the number of
+-- points earned so far, the trait currency max is what's obtainable right now.
+function Data:GetAccountPoints()
+	local earned = C_MajorFactions.GetCurrentRenownLevel(FACTION) or 0
+	local total = C_Traits.GetMaxAvailableTraitCurrency(CURRENCY, false) or 0
+	return earned, total
+end
+
+function Data:GetCharacterPoints()
+	local configID = C_Traits.GetConfigIDByTreeID(TREE)
+	if not configID then return end
+
+	local info = C_Traits.GetTreeCurrencyInfo(configID, TREE, false)
+	info = info and info[1]
+	if not info then return end
+
+	return info.spent or 0, info.quantity or 0, info.maxQuantity or 0
+end
+
+local function rewardName(reward)
+	if reward.name then return reward.name end
+	if reward.itemID then
+		return C_Item.GetItemNameByID(reward.itemID)
+	end
+	if reward.mountID and C_MountJournal then
+		return (C_MountJournal.GetMountInfoByID(reward.mountID))
+	end
+end
+
+function Data:GetNextReward()
+	local current = C_MajorFactions.GetCurrentRenownLevel(FACTION) or 0
+	for _, level in ipairs(C_MajorFactions.GetRenownLevels(FACTION) or {}) do
+		if level.level > current then
+			local rewards = C_MajorFactions.GetRenownRewardsForLevel(FACTION, level.level) or {}
+			local first = rewards[1]
+			if first then
+				return level.level, rewardName(first) or "?", first.icon
+			end
+		end
+	end
+end
+
+local function getProgress(id)
+	local count = GetAchievementNumCriteria(id) or 0
+	if count == 0 then return end
+
+	if count == 1 then
+		local _, _, _, have, need = GetAchievementCriteriaInfo(id, 1)
+		if need and need > 1 then
+			return have or 0, need
+		end
+		return
+	end
+
+	local done = 0
+	for i = 1, count do
+		local _, _, completed = GetAchievementCriteriaInfo(id, i)
+		if completed then done = done + 1 end
+	end
+	return done, count
+end
+
+-- One flat list of every challenge. Like the Legacy window we only count a
+-- challenge as done when *this* character earned it - account-wide completions
+-- get flagged so the alt view can show them separately.
+function Data:GetChallenges()
+	local list = {}
+
+	for _, category in ipairs(GetCategoryList() or {}) do
+		local categoryName, parent = GetCategoryInfo(category)
+		if parent and parent ~= -1 then
+			categoryName = (GetCategoryInfo(parent)) .. " / " .. categoryName
+		end
+
+		for i = 1, (GetCategoryNumAchievements(category)) or 0 do
+			local id, name, _, completed, _, _, _, description, _, icon, _, _, wasEarnedByMe = GetAchievementInfo(category, i)
+			if id then
+				local have, need = getProgress(id)
+				list[#list + 1] = {
+					id = id,
+					name = name,
+					description = description,
+					icon = icon,
+					category = categoryName,
+					points = C_Traits.GetTraitCurrencyForAchievement(CURRENCY, id) or 0,
+					done = completed and wasEarnedByMe,
+					elsewhere = completed and not wasEarnedByMe,
+					have = have,
+					need = need,
+				}
+			end
+		end
+	end
+
+	table.sort(list, function(a, b)
+		if a.points ~= b.points then return a.points > b.points end
+		return a.name < b.name
+	end)
+
+	return list
+end
+
+local function classProgress(classFile)
+	local category = classCategory(classFile)
+	if not category then return 0, 0 end
+
+	local total, done = GetCategoryNumAchievements(category) or 0, 0
+	for i = 1, total do
+		local _, _, _, completed, _, _, _, _, _, _, _, _, wasEarnedByMe = GetAchievementInfo(category, i)
+		if completed and wasEarnedByMe then done = done + 1 end
+	end
+	return done, total
+end
+
+-- Called on login and whenever something changes. This is what fills the
+-- "Characters" tab, so every alt needs to log in once to show up there.
+function Data:Snapshot()
+	local db = ns.db
+	local name, realm = UnitName("player"), GetNormalizedRealmName()
+	if not db or not name or not realm then return end
+
+	local _, classFile = UnitClass("player")
+	local spent, free, max = self:GetCharacterPoints()
+	local classDone, classTotal = classProgress(classFile)
+
+	local key = name .. "-" .. realm
+	local entry = db.chars[key] or {}
+	entry.name = name
+	entry.class = classFile
+	entry.level = UnitLevel("player")
+	entry.spent, entry.free, entry.max = spent or 0, free or 0, max or 0
+	entry.classDone, entry.classTotal = classDone, classTotal
+	entry.seen = time()
+	db.chars[key] = entry
+
+	db.earned, db.total = self:GetAccountPoints()
+	ns.playerKey = key
+end
