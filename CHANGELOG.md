@@ -1,3 +1,8 @@
+# 0.1.5
+
+- search field above the list (name, description, category; Esc clears it)
+- characters tab marks the alt with the most open class challenges
+
 # 0.1.4
 
 - reminder in chat when the character has unspent Legacy points (on login and when a new one comes in)

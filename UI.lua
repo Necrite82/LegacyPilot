@@ -260,7 +260,10 @@ local function initRow(row, data)
 		local color = classColor(c.class)
 		local isMe = data.key == ns.playerKey
 
-		row.title:SetText(isMe and (c.name .. "  |cff86837e" .. L.YOU .. "|r") or c.name)
+		local name = c.name
+		if isMe then name = name .. "  |cff86837e" .. L.YOU .. "|r" end
+		if data.best then name = name .. "  |cff6fb3a2" .. L.BEST_ALT .. "|r" end
+		row.title:SetText(name)
 		row.title:SetTextColor(color[1], color[2], color[3])
 		row.sub:SetText(L.CHAR_LINE:format(c.level or 0, c.classDone or 0, c.classTotal or 0, date(L.DATE, c.seen or 0)))
 		row.right:SetText((c.spent or 0) .. "/" .. (c.max or 0))
@@ -345,6 +348,32 @@ local function build()
 
 	buildTabs()
 
+	local search = CreateFrame("EditBox", nil, frame)
+	search:SetSize(110, 20)
+	search:SetPoint("TOPRIGHT", -22, -144)
+	search:SetAutoFocus(false)
+	search:SetFont(BODY_FONT, 12, "")
+	search:SetTextColor(TEXT[1], TEXT[2], TEXT[3])
+	search:SetMaxLetters(40)
+	local underline = line(search, 0.35)
+	underline:SetPoint("BOTTOMLEFT", 0, -2)
+	underline:SetPoint("BOTTOMRIGHT", 0, -2)
+	search.placeholder = text(search, 12, MUTED)
+	search.placeholder:SetPoint("LEFT")
+	search.placeholder:SetText(L.SEARCH)
+	search:SetScript("OnTextChanged", function(self)
+		self.placeholder:SetShown(self:GetText() == "" and not self:HasFocus())
+		UI:Update()
+	end)
+	search:SetScript("OnEditFocusGained", function(self) self.placeholder:Hide() end)
+	search:SetScript("OnEditFocusLost", function(self) self.placeholder:SetShown(self:GetText() == "") end)
+	search:SetScript("OnEscapePressed", function(self)
+		self:SetText("")
+		self:ClearFocus()
+	end)
+	search:SetScript("OnEnterPressed", search.ClearFocus)
+	frame.search = search
+
 	frame.scrollBox = CreateFrame("Frame", nil, frame, "WowScrollBoxList")
 	frame.scrollBox:SetPoint("TOPLEFT", 16, -180)
 	frame.scrollBox:SetPoint("BOTTOMRIGHT", -26, 40)
@@ -409,7 +438,7 @@ local function updateSummary()
 end
 
 -- Turns a flat challenge list into header + rows, biggest open reward first.
-local function grouped(list)
+local function grouped(list, searching)
 	local groups, order = {}, {}
 	for _, challenge in ipairs(list) do
 		local g = groups[challenge.group]
@@ -428,13 +457,22 @@ local function grouped(list)
 
 	local rows = {}
 	for _, g in ipairs(order) do
-		local collapsed = ns.db.collapsed[g.name]
+		-- while searching everything is unfolded, otherwise you'd miss hits
+		local collapsed = not searching and ns.db.collapsed[g.name]
 		rows[#rows + 1] = { kind = "header", name = g.name, count = #g.items, points = g.points, collapsed = collapsed }
 		if not collapsed then
 			for _, item in ipairs(g.items) do rows[#rows + 1] = item end
 		end
 	end
 	return rows
+end
+
+local function matches(query, ...)
+	for i = 1, select("#", ...) do
+		local value = select(i, ...)
+		if value and value:lower():find(query, 1, true) then return true end
+	end
+	return false
 end
 
 local function charRows()
@@ -448,6 +486,15 @@ local function charRows()
 		end
 		return a.char.name < b.char.name
 	end)
+
+	-- the alt with the most open class challenges is where playing pays off most
+	local best, most = nil, 0
+	for _, row in ipairs(rows) do
+		local left = (row.char.classTotal or 0) - (row.char.classDone or 0)
+		if left > most then best, most = row, left end
+	end
+	if best and #rows > 1 then best.best = true end
+
 	return rows
 end
 
@@ -463,16 +510,29 @@ function UI:Update()
 
 	updateSummary()
 
+	local query = strtrim(frame.search:GetText() or ""):lower()
+	local searching = query ~= ""
+
 	local open, done = {}, {}
 	for _, challenge in ipairs(ns.Data:GetChallenges()) do
 		challenge.kind = "challenge"
-		if challenge.done then
-			done[#done + 1] = challenge
-		else
-			open[#open + 1] = challenge
+		if not searching or matches(query, challenge.name, challenge.description, challenge.group, challenge.category) then
+			if challenge.done then
+				done[#done + 1] = challenge
+			else
+				open[#open + 1] = challenge
+			end
 		end
 	end
+
 	local chars = charRows()
+	if searching then
+		local hits = {}
+		for _, row in ipairs(chars) do
+			if matches(query, row.char.name) then hits[#hits + 1] = row end
+		end
+		chars = hits
+	end
 
 	local counts = { open = #open, done = #done, chars = #chars }
 	local labels = { open = L.TAB_OPEN, done = L.TAB_DONE, chars = L.TAB_CHARS }
@@ -489,11 +549,15 @@ function UI:Update()
 	if currentTab == "chars" then
 		rows = chars
 	else
-		rows = grouped(currentTab == "open" and open or done)
+		rows = grouped(currentTab == "open" and open or done, searching)
 	end
 	frame.scrollBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
 
-	frame.empty:SetText(currentTab == "open" and L.NOTHING_OPEN or L.NOTHING_DONE)
+	if searching then
+		frame.empty:SetText(L.NO_MATCH)
+	else
+		frame.empty:SetText(currentTab == "open" and L.NOTHING_OPEN or L.NOTHING_DONE)
+	end
 	frame.empty:SetShown(counts[currentTab] == 0)
 
 	frame.announce.label:SetText(L.ANNOUNCE .. ": " .. (ns.db.announce and L.ON or L.OFF))
