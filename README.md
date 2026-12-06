@@ -12,6 +12,9 @@ bits a few clicks deep. LegacyPilot puts the important numbers on one page:
 - all your characters side by side (each one has to log in once)
 - a weekly plan: reset timer, PvP rank cap, level 60 weeklies, raid IDs, per alt
 - an optional line in guild chat when you finish a challenge
+- a small toast when a challenge is done
+- a guild board: who in your guild has the most Legacy points
+- a "next step" hint: the challenge you're closest to
 
 Click the book on the minimap or type `/lp`. `/lp announce` switches the guild
 message off, `/lp minimap` hides the button.

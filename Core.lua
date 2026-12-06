@@ -35,6 +35,7 @@ function ns:Refresh()
 	end
 	self.lastFree = free
 	self:UpdateMinimapBadge(free)
+	self.Guild:UpdateSelf()
 
 	if self.UI then
 		self.UI:Update()
@@ -53,6 +54,8 @@ events:SetScript("OnEvent", function(_, event, ...)
 		db.groupOrder = db.groupOrder or {}
 		db.favorites = db.favorites or {}
 		db.learnedWeeklies = db.learnedWeeklies or {}
+		db.guild = db.guild or {}
+		if db.toast == nil then db.toast = true end
 		db.collapsed = nil -- 0.1.3/0.1.4, replaced by db.expanded
 		if db.announce == nil then db.announce = true end
 		-- 0.1.1 saved characters as "Name-" (empty realm), drop those
@@ -70,6 +73,8 @@ events:SetScript("OnEvent", function(_, event, ...)
 		listen("QUEST_TURNED_IN")
 		listen("UPDATE_INSTANCE_INFO")
 		listen("UPDATE_FACTION")
+		listen("CHAT_MSG_ADDON")
+		ns.Guild:Init()
 		RequestRaidInfo()
 		ns:SetupMinimapButton()
 		-- give the server a moment, trait data is sometimes empty right at login
@@ -79,9 +84,13 @@ events:SetScript("OnEvent", function(_, event, ...)
 		ns.Week:OnQuestTurnedIn(...)
 		ns:QueueRefresh()
 
+	elseif event == "CHAT_MSG_ADDON" then
+		ns.Guild:OnMessage(...)
+
 	elseif event == "ACHIEVEMENT_EARNED" then
 		local id, alreadyEarned = ...
 		ns:Announce(id, alreadyEarned)
+		if not alreadyEarned then ns:OnChallengeEarned(id) end
 		ns:QueueRefresh()
 
 	else
@@ -98,6 +107,14 @@ SlashCmdList.LEGACYPILOT = function(msg)
 	msg = strtrim(msg or ""):lower()
 	if msg == "" then
 		ns.UI:Toggle()
+	elseif msg == "toast" then
+		ns.db.toast = not ns.db.toast
+		ns.Print(L.TOAST_OPTION .. ": " .. (ns.db.toast and L.ON or L.OFF))
+	elseif msg == "test" then
+		local saved = ns.db.toast
+		ns.db.toast = true
+		ns:ShowToast(L.TOAST_SAMPLE, 2)
+		ns.db.toast = saved
 	elseif msg == "minimap" then
 		ns:ToggleMinimapButton()
 	elseif msg == "announce" then

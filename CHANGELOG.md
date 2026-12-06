@@ -1,3 +1,9 @@
+# 0.4.0
+
+- a small card drops in when you finish a challenge: points, and how far to the next reward (`/lp toast` to turn it off, `/lp test` to see it)
+- guild board in the Alts tab: everyone in your guild running LegacyPilot, ranked by Legacy points (hidden addon channel, nothing in chat)
+- "Next step" card on top of the Open tab: the challenge you're closest to finishing
+
 # 0.3.1
 
 - window can be resized: drag the little diamonds in the bottom right corner, size is saved

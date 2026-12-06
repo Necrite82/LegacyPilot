@@ -83,7 +83,9 @@ end
 local function isOpen(key)
 	if searching then return true end
 	local value = ns.db.expanded[key]
-	if value == nil then return key == FAVORITES or key:sub(1, 5) == "week:" end
+	if value == nil then
+		return key == FAVORITES or key:sub(1, 5) == "week:" or key:sub(1, 7) == "people:"
+	end
 	return value
 end
 
@@ -287,7 +289,7 @@ end
 
 local function showTooltip(row)
 	local data = row.data
-	if not data or data.kind ~= "challenge" then return end
+	if not data or (data.kind ~= "challenge" and data.kind ~= "next") then return end
 
 	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
 	GameTooltip:AddLine(data.name, TEXT[1], TEXT[2], TEXT[3])
@@ -329,7 +331,7 @@ local function onRowClick(row)
 		end
 		return
 	end
-	if data.kind ~= "challenge" then return end
+	if data.kind ~= "challenge" and data.kind ~= "next" then return end
 
 	if IsModifiedClick("CHATLINK") then
 		local insertLink = ChatEdit_InsertLink or (ChatFrameUtil and ChatFrameUtil.InsertLink)
@@ -367,6 +369,16 @@ local function createRow(row)
 	row.right = text(row, 14, PATINA)
 	row.right:SetPoint("RIGHT", -10, 0)
 	row.right:SetJustifyH("RIGHT")
+
+	-- only used by the "next step" card
+	row.accent = row:CreateTexture(nil, "ARTWORK")
+	row.accent:SetColorTexture(PATINA[1], PATINA[2], PATINA[3], 1)
+	row.accent:SetWidth(2)
+	row.accent:SetPoint("TOPLEFT", 0, -4)
+	row.accent:SetPoint("BOTTOMLEFT", 0, 4)
+	row.tag = text(row, 9.5, PATINA)
+	row.tag:SetPoint("TOPLEFT", 22, -7)
+	row.tag:SetText(L.NEXT_STEP:upper())
 
 	row.sep = line(row, 0.12)
 	row.sep:SetPoint("BOTTOMLEFT", 4, 0)
@@ -489,6 +501,9 @@ local function initRow(row, data)
 	row.star:Hide()
 	row.up:Hide()
 	row.down:Hide()
+	row.accent:Hide()
+	row.tag:Hide()
+	row.hl:SetColorTexture(1, 1, 1, 0.04)
 
 	if header then
 		initHeader(row, data)
@@ -504,7 +519,19 @@ local function initRow(row, data)
 	row.sub:SetPoint("RIGHT", -60, 0)
 	row.right:SetFont(BODY_FONT, 14, "")
 
-	if data.kind == "challenge" then
+	if data.kind == "next" then
+		initChallenge(row, data)
+		row.star:Hide()
+		row.accent:Show()
+		row.tag:Show()
+		row.title:ClearAllPoints()
+		row.title:SetPoint("TOPLEFT", 22, -20)
+		row.title:SetPoint("RIGHT", -60, 0)
+		row.title:SetFont(BODY_FONT, 14, "")
+		row.right:SetFont(TITLE_FONT, 20, "")
+		row.sub:SetText(data.need and L.NEXT_SUB:format(data.need - data.have) or (data.category or data.group or ""))
+		paint(row.mark, PATINA)
+	elseif data.kind == "challenge" then
 		initChallenge(row, data)
 	elseif data.kind == "task" then
 		initTask(row, data)
@@ -763,7 +790,9 @@ local function build()
 
 	local view = CreateScrollBoxListLinearView()
 	view:SetElementExtentCalculator(function(_, data)
-		return data.kind == "header" and HEADER_HEIGHT or ROW_HEIGHT
+		if data.kind == "header" then return HEADER_HEIGHT end
+		if data.kind == "next" then return 60 end
+		return ROW_HEIGHT
 	end)
 	view:SetElementInitializer("Button", initRow)
 	ScrollUtil.InitScrollBoxListWithScrollBar(frame.scrollBox, frame.scrollBar, view)
@@ -918,6 +947,59 @@ local function number(n)
 	return BreakUpLargeNumbers and BreakUpLargeNumbers(n) or tostring(n)
 end
 
+-- The open challenge you're closest to finishing; if nothing has progress
+-- yet, simply the one worth the most points.
+local function nextStep(open)
+	local best, bestScore
+	for _, c in ipairs(open) do
+		local ratio = (c.need and c.need > 0) and (c.have / c.need) or 0
+		if ratio < 1 then
+			local score = ratio * 100 + c.points
+			if not bestScore or score > bestScore then best, bestScore = c, score end
+		end
+	end
+	if not best then return end
+	local card = {}
+	for k, v in pairs(best) do card[k] = v end
+	card.kind = "next"
+	return card
+end
+
+-- Alts tab: your own characters, then the guild board.
+local function peopleRows(chars, query)
+	local rows = {}
+	rows[#rows + 1] = { kind = "header", key = "people:alts", name = L.YOUR_ALTS, count = #chars }
+	if isOpen("people:alts") then
+		for _, c in ipairs(chars) do rows[#rows + 1] = c end
+	end
+
+	if not IsInGuild() then return rows end
+
+	local board = ns.Guild:GetBoard()
+	local items = {}
+	for i, p in ipairs(board) do
+		if not query or matches(query, p.name) then
+			local color = classColor(p.class)
+			local name = i .. ".  " .. p.name
+			if p.name == UnitName("player") then name = name .. "  |cff86837e" .. L.YOU .. "|r" end
+			items[#items + 1] = {
+				kind = "task", name = name, color = color,
+				markColor = i <= 3 and BRASS or MUTED,
+				sub = L.GUILD_SUB:format(p.version or "?", date(L.DATE, p.seen)),
+				right = tostring(p.earned),
+			}
+		end
+	end
+	if #board <= 1 then
+		items[#items + 1] = { kind = "task", name = L.GUILD_ALONE, sub = L.GUILD_ALONE_SUB, dim = true, color = MUTED, markColor = MUTED }
+	end
+	rows[#rows + 1] = { kind = "header", key = "people:guild", name = L.GUILD_BOARD, count = #board }
+	if isOpen("people:guild") then
+		for _, item in ipairs(items) do rows[#rows + 1] = item end
+	end
+	return rows
+end
+
 -- Week tab: this character's weekly stuff, its raid IDs, then the alts.
 local function weekRows()
 	local Week = ns.Week
@@ -1050,11 +1132,13 @@ function UI:Update()
 
 	local rows
 	if currentTab == "chars" then
-		rows = chars
+		rows = peopleRows(chars, searching and query or nil)
 	elseif currentTab == "week" then
 		rows = week
 	elseif currentTab == "open" then
 		rows = grouped(open, true)
+		local card = not searching and nextStep(open)
+		if card then table.insert(rows, 1, card) end
 	else
 		rows = grouped(done, false)
 	end
@@ -1065,7 +1149,7 @@ function UI:Update()
 	else
 		frame.empty:SetText(currentTab == "open" and L.NOTHING_OPEN or L.NOTHING_DONE)
 	end
-	frame.empty:SetShown(currentTab ~= "week" and counts[currentTab] == 0)
+	frame.empty:SetShown(currentTab ~= "week" and currentTab ~= "chars" and counts[currentTab] == 0)
 
 	frame.announce.label:SetText(L.ANNOUNCE .. ": " .. (ns.db.announce and L.ON or L.OFF))
 end
