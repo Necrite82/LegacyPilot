@@ -1,32 +1,119 @@
-# Push a tag like v0.9.0 and this builds LegacyPilot.zip and uploads it to
-# GitHub releases and CurseForge. Tags ending in -beta / -alpha go out as
-# beta / alpha files.
+# Pushing a tag like v1.2.3 builds LegacyPilot.zip once and then publishes it
+# in two separate jobs: GitHub release and CurseForge. Either one can be rerun
+# on its own, or started by hand (Actions > Release > Run workflow, pick the
+# tag and "only GitHub" / "only CurseForge").
 #
-# Needs the repository secret CF_API_KEY (CurseForge API token) and the
-# "## X-Curse-Project-ID:" line in LegacyPilot.toc. Without them only the
-# GitHub release is made.
+# CurseForge needs the secret CF_API_TOKEN and the variable CF_PROJECT_ID
+# (or "## X-Curse-Project-ID:" in the TOC). Without them that job is skipped
+# with a warning, the GitHub release still goes out.
 
 name: Release
 
 on:
   push:
-    tags:
-      - "v*"
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Publish to
+        type: choice
+        options: [GitHub and CurseForge, only GitHub, only CurseForge]
+        default: GitHub and CurseForge
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
-    env:
-      CF_API_KEY: ${{ secrets.CF_API_KEY }}
-      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
-      - uses: BigWigsMods/packager@v2
+      - name: Check Lua syntax
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1
+          for f in *.lua; do luac5.1 -p "$f"; done
+
+      - name: Read version
+        id: version
+        run: |
+          VERSION=$(sed -n 's/^## Version: *//p' LegacyPilot.toc | tr -d '\r')
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$GITHUB_REF_NAME" = "v$VERSION" || { echo "Tag $GITHUB_REF_NAME does not match TOC version $VERSION"; exit 1; }
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Build zip and release notes
+        run: |
+          git archive --format=zip --prefix=LegacyPilot/ -o LegacyPilot.zip HEAD
+          python3 - "${{ steps.version.outputs.version }}" <<'EOF'
+          import re, sys
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          m = re.search(r"^# " + re.escape(sys.argv[1]) + r"\n(.*?)(?=^# |\Z)", text, re.S | re.M)
+          open("notes.md", "w", encoding="utf-8").write((m.group(1) if m else "").strip() + "\n")
+          EOF
+
+      - uses: actions/upload-artifact@v4
         with:
-          args: -n "{package-name}"
+          name: package
+          path: |
+            LegacyPilot.zip
+            notes.md
+
+  github:
+    needs: build
+    if: inputs.target != 'only CurseForge'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          TAG="v$VERSION"
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" LegacyPilot.zip --clobber -R "$GITHUB_REPOSITORY"
+            echo "Updated the zip on the existing release $TAG"
+          else
+            gh release create "$TAG" LegacyPilot.zip -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "LegacyPilot $VERSION" --notes-file notes.md
+          fi
+
+  curseforge:
+    needs: build
+    if: inputs.target != 'only GitHub'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: dist
+
+      - name: Upload to CurseForge
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_PROJECT_ID: ${{ vars.CF_PROJECT_ID }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          if [[ -z "$CF_API_TOKEN" ]]; then
+            echo "::warning::CF_API_TOKEN is not set for this repository, skipping CurseForge."
+            exit 0
+          fi
+          if [[ -z "$CF_PROJECT_ID" ]] && ! grep -q '^## X-Curse-Project-ID:' LegacyPilot.toc; then
+            echo "::warning::No CurseForge project ID (variable CF_PROJECT_ID or TOC), skipping CurseForge."
+            exit 0
+          fi
+          python3 tools/upload_curseforge.py "$VERSION" dist/LegacyPilot.zip dist/notes.md

@@ -1,3 +1,12 @@
+# 1.0.0
+
+First stable release.
+
+- own icon for the minimap button and the addon list: brass diamond with a green core
+- releases are built once and published in two separate steps, GitHub and CurseForge
+
+Everything from the 0.x versions: Legacy points and reward track, challenges with categories, favorites, steps and search, a zoomable exploration map with waypoints for 547 areas, weekly plan, alts, guild board, toast and zone hints.
+
 # 0.9.0
 
 - real buttons in the LegacyPilot look instead of plain text links

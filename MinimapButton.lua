@@ -57,10 +57,9 @@ function ns:SetupMinimapButton()
 	bg:SetPoint("TOPLEFT", 7, -5)
 
 	local icon = button:CreateTexture(nil, "ARTWORK")
-	icon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
-	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-	icon:SetSize(17, 17)
-	icon:SetPoint("TOPLEFT", 7, -6)
+	icon:SetTexture("Interface\\AddOns\\LegacyPilot\\Media\\icon")
+	icon:SetSize(19, 19)
+	icon:SetPoint("TOPLEFT", 6, -5)
 
 	-- green diamond in the corner when this character has points to spend
 	button.badge = button:CreateTexture(nil, "OVERLAY", nil, 2)
