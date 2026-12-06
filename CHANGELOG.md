@@ -1,3 +1,8 @@
+# 0.1.2
+
+- fix: window didn't open (broken line in the translations)
+- characters are stored without the empty realm suffix
+
 # 0.1.1
 
 - minimap button (left-click opens, right-click toggles the guild message, drag to move)

@@ -40,6 +40,10 @@ events:SetScript("OnEvent", function(_, event, ...)
 		local db = LegacyPilotDB
 		db.chars = db.chars or {}
 		if db.announce == nil then db.announce = true end
+		-- 0.1.1 saved characters as "Name-" (empty realm), drop those
+		for key in pairs(db.chars) do
+			if key:sub(-1) == "-" then db.chars[key] = nil end
+		end
 		ns.db = db
 
 	elseif event == "PLAYER_LOGIN" then

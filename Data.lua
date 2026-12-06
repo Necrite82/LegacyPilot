@@ -144,7 +144,8 @@ function Data:Snapshot()
 	local spent, free, max = self:GetCharacterPoints()
 	local classDone, classTotal = classProgress(classFile)
 
-	local key = name .. "-" .. realm
+	-- Forever has no realms, GetNormalizedRealmName() comes back empty there
+	local key = realm ~= "" and (name .. "-" .. realm) or name
 	local entry = db.chars[key] or {}
 	entry.name = name
 	entry.class = classFile
