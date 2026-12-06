@@ -77,6 +77,7 @@ local L = {
 	MAP_WORLD      = "World map",
 	MAP_PICK       = "Pick a marker on the map",
 	MAP_ALL_DONE   = "Everything here is explored",
+	MAP_ERROR      = "The map window couldn't be built, the error is in BugSack. Please send it to the author.",
 	STEP_UNKNOWN   = "No coordinates yet. LegacyPilot learns them as soon as one of your characters has been there.",
 	OPEN_MAP       = "Open map",
 	OPEN_LEGACY    = "Open in the Legacy window",
@@ -167,6 +168,7 @@ if GetLocale() == "deDE" then
 	L.MAP_WORLD    = "Weltkarte"
 	L.MAP_PICK     = "Wähle eine Markierung auf der Karte"
 	L.MAP_ALL_DONE = "Hier ist alles erforscht"
+	L.MAP_ERROR    = "Das Kartenfenster konnte nicht aufgebaut werden, der Fehler steht in BugSack. Bitte an den Autor schicken."
 	L.STEP_UNKNOWN = "Noch keine Koordinaten. LegacyPilot lernt sie, sobald einer deiner Charaktere dort war."
 	L.OPEN_MAP     = "Karte öffnen"
 	L.OPEN_LEGACY  = "Im Legacy-Fenster öffnen"

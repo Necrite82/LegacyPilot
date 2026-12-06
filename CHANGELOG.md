@@ -1,3 +1,8 @@
+# 0.7.1
+
+- fix: map window could get stuck half built (`MapView.lua:135: attempt to index field 'stepName'`)
+- if building the map window ever fails, it is thrown away and tried again next time, the real error goes to BugSack
+
 # 0.7.0
 
 - clicking a step opens a small zone map in the LegacyPilot look: explored parts drawn, unexplored left blank, a marker on every open step

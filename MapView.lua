@@ -257,13 +257,6 @@ local function build()
 	frame.canvas = CreateFrame("Frame", nil, view)
 	frame.canvas:SetPoint("TOPLEFT")
 
-	-- you: a small diamond in your class colour
-	frame.player = frame.canvas:CreateTexture(nil, "OVERLAY", nil, 4)
-	frame.player:SetColorTexture(1, 1, 1, 1)
-	frame.player:SetRotation(math.rad(45))
-	local c = C_ClassColor and C_ClassColor.GetClassColor(select(2, UnitClass("player")))
-	if c then frame.player:SetVertexColor(c.r, c.g, c.b) end
-
 	frame.stepName = fs(frame, 13, TEXT)
 	frame.stepName:SetPoint("BOTTOMLEFT", 18, 24)
 	frame.stepName:SetPoint("RIGHT", -220, 0)
@@ -278,6 +271,14 @@ local function build()
 	end)
 	frame.waypoint:SetPoint("RIGHT", frame.world, "LEFT", -16, 0)
 
+	-- you: a small diamond in your class colour
+	frame.player = frame.canvas:CreateTexture(nil, "OVERLAY", nil, 4)
+	frame.player:SetColorTexture(1, 1, 1, 1)
+	pcall(frame.player.SetRotation, frame.player, math.rad(45))
+	local _, classFile = UnitClass("player")
+	local c = C_ClassColor and classFile and C_ClassColor.GetClassColor(classFile)
+	if c then frame.player:SetVertexColor(c.r, c.g, c.b) end
+
 	local elapsed = 0
 	frame:SetScript("OnUpdate", function(_, dt)
 		elapsed = elapsed + dt
@@ -291,7 +292,19 @@ end
 -- steps: list of { name, done, map, x, y }; selected: one of them or nil
 function MapView:Open(map, steps, selected, title)
 	if not map then return end
-	if not frame then build() end
+	if not frame or not frame.ready then
+		if frame then frame:Hide() end
+		frame = nil
+		local ok, err = pcall(build)
+		if not ok then
+			if frame then frame:Hide() end
+			frame = nil
+			ns.Print(L.MAP_ERROR)
+			geterrorhandler()(err)
+			return
+		end
+		frame.ready = true
+	end
 
 	local layer = (C_Map.GetMapArtLayers(map) or {})[1]
 	if not layer then
