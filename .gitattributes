@@ -3,3 +3,7 @@
 .pkgmeta export-ignore
 .github export-ignore
 tools export-ignore
+Media/LegacyPilot.png export-ignore
+README.en.md export-ignore
+DATA_SOURCES.md export-ignore
+docs export-ignore

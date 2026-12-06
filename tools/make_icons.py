@@ -2,6 +2,7 @@
 Draws the LegacyPilot mark: a brass diamond with a green core.
 
   Media/icon.tga   64 x 64, transparent, for the minimap button and the addon list
+  Media/LegacyPilot.png  256 x 256, for the README
   <logo path>      400 x 400 project logo (optional argument)
 
 Needs Pillow. Usage: python make_icons.py [path/to/logo.png]
@@ -59,7 +60,8 @@ def logo(path, size=400):
 
 if __name__ == "__main__":
     icon(os.path.join(ROOT, "Media", "icon.tga"))
-    print("Media/icon.tga written")
+    icon(os.path.join(ROOT, "Media", "LegacyPilot.png"), size=256)
+    print("Media/icon.tga and Media/LegacyPilot.png written")
     if len(sys.argv) > 1:
         logo(sys.argv[1])
         print(sys.argv[1], "written")
