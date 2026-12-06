@@ -1,0 +1,32 @@
+# Push a tag like v0.9.0 and this builds LegacyPilot.zip and uploads it to
+# GitHub releases and CurseForge. Tags ending in -beta / -alpha go out as
+# beta / alpha files.
+#
+# Needs the repository secret CF_API_KEY (CurseForge API token) and the
+# "## X-Curse-Project-ID:" line in LegacyPilot.toc. Without them only the
+# GitHub release is made.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: BigWigsMods/packager@v2
+        with:
+          args: -n "{package-name}"

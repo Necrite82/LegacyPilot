@@ -4,3 +4,7 @@ ignore:
   - README.md
   - CHANGELOG.md
   - tools
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
