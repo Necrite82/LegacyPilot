@@ -88,10 +88,14 @@ function Data:GetChallenges()
 	local list = {}
 
 	for _, category in ipairs(GetCategoryList() or {}) do
+		-- group = top level category (Professions, Exploration, ...), the
+		-- subcategory only goes into the second line of the row
 		local categoryName, parent = GetCategoryInfo(category)
-		if parent and parent ~= -1 then
-			categoryName = (GetCategoryInfo(parent)) .. " / " .. categoryName
+		local group = categoryName
+		while parent and parent ~= -1 do
+			group, parent = GetCategoryInfo(parent)
 		end
+		local subName = group ~= categoryName and categoryName or nil
 
 		for i = 1, (GetCategoryNumAchievements(category)) or 0 do
 			local id, name, _, completed, _, _, _, description, _, icon, _, _, wasEarnedByMe = GetAchievementInfo(category, i)
@@ -102,7 +106,8 @@ function Data:GetChallenges()
 					name = name,
 					description = description,
 					icon = icon,
-					category = categoryName,
+					group = group or "?",
+					category = subName,
 					points = C_Traits.GetTraitCurrencyForAchievement(CURRENCY, id) or 0,
 					done = completed and wasEarnedByMe,
 					elsewhere = completed and not wasEarnedByMe,

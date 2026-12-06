@@ -1,3 +1,10 @@
+# 0.1.3
+
+- challenges are grouped by category (professions, exploration, ...), click a header to fold it
+- groups with the most open points come first
+- tooltip lists the single steps of a challenge
+- progress of 75% and more is highlighted as "almost"
+
 # 0.1.2
 
 - fix: window didn't open (broken line in the translations)

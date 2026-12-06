@@ -16,6 +16,7 @@ local L = {
 	LOCKED         = "Legacy isn't unlocked on this character yet.",
 	CHAR_LINE      = "Level %d  ·  class %d/%d  ·  %s",
 	YOU            = "(you)",
+	ALMOST         = "almost",
 	CLICK_HINT     = "Click: open in the Legacy window\nShift-click: link in chat",
 	ANNOUNCE       = "Guild message",
 	ON             = "on",
@@ -42,6 +43,7 @@ if GetLocale() == "deDE" then
 	L.LOCKED       = "Legacy ist auf diesem Charakter noch nicht freigeschaltet."
 	L.CHAR_LINE    = "Stufe %d  ·  Klasse %d/%d  ·  %s"
 	L.YOU          = "(du)"
+	L.ALMOST       = "fast geschafft"
 	L.CLICK_HINT   = "Klick: im Legacy-Fenster öffnen\nShift-Klick: in den Chat verlinken"
 	L.ANNOUNCE     = "Gildenmeldung"
 	L.ON           = "an"

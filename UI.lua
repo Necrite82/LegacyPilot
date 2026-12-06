@@ -17,6 +17,7 @@ local BODY_FONT  = "Fonts\\ARIALN.TTF"
 
 local WIDTH, HEIGHT = 400, 520
 local ROW_HEIGHT = 40
+local HEADER_HEIGHT = 28
 
 local frame
 local currentTab = "open"
@@ -128,6 +129,22 @@ local function showTooltip(row)
 	if data.elsewhere then
 		GameTooltip:AddLine(L.ELSEWHERE, BRASS[1], BRASS[2], BRASS[3])
 	end
+
+	-- the individual steps, so you see what's actually missing
+	local steps = GetAchievementNumCriteria(data.id) or 0
+	if steps > 1 then
+		GameTooltip:AddLine(" ")
+		for i = 1, math.min(steps, 12) do
+			local label, _, completed, have, need = GetAchievementCriteriaInfo(data.id, i)
+			if label and label ~= "" then
+				if need and need > 1 then
+					label = label .. "  " .. (have or 0) .. "/" .. need
+				end
+				local c = completed and MUTED or TEXT
+				GameTooltip:AddLine((completed and "|cffb8975a+|r " or "-  ") .. label, c[1], c[2], c[3])
+			end
+		end
+	end
 	GameTooltip:AddLine(" ")
 	GameTooltip:AddLine(L.CLICK_HINT, MUTED[1], MUTED[2], MUTED[3])
 	GameTooltip:Show()
@@ -135,6 +152,11 @@ end
 
 local function onRowClick(row)
 	local data = row.data
+	if data and data.kind == "header" then
+		ns.db.collapsed[data.name] = not ns.db.collapsed[data.name] or nil
+		UI:Update()
+		return
+	end
 	if not data or data.kind ~= "challenge" then return end
 
 	if IsModifiedClick("CHATLINK") then
@@ -184,14 +206,41 @@ local function initRow(row, data)
 	end
 
 	row.data = data
+	row.sub:SetShown(data.kind ~= "header")
+	row.sep:SetAlpha(data.kind == "header" and 0.45 or 0.12)
+
+	if data.kind == "header" then
+		row.title:SetFont(BODY_FONT, 11, "")
+		row.title:ClearAllPoints()
+		row.title:SetPoint("LEFT", 22, -2)
+		row.title:SetPoint("RIGHT", -60, 0)
+		row.title:SetText((data.collapsed and "+  " or "") .. data.name:upper() .. "   |cff86837e" .. data.count .. "|r")
+		row.title:SetTextColor(BRASS[1], BRASS[2], BRASS[3])
+		row.right:SetFont(BODY_FONT, 11, "")
+		row.right:SetText(data.points > 0 and ("+" .. data.points) or "")
+		row.right:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
+		paint(row.mark, BRASS, data.collapsed and 0.4 or 1)
+		return
+	end
+
+	row.title:SetFont(BODY_FONT, 13, "")
+	row.title:ClearAllPoints()
+	row.title:SetPoint("TOPLEFT", 22, -6)
+	row.title:SetPoint("RIGHT", -60, 0)
+	row.right:SetFont(BODY_FONT, 14, "")
 
 	if data.kind == "challenge" then
-		local sub = data.category or ""
+		local parts = {}
+		if data.category then parts[#parts + 1] = data.category end
 		if not data.done and data.need then
-			sub = sub .. "  ·  " .. data.have .. "/" .. data.need
-		elseif data.elsewhere then
-			sub = sub .. "  ·  " .. L.ELSEWHERE
+			local progress = data.have .. "/" .. data.need
+			if data.have / data.need >= 0.75 then
+				progress = "|cff6fb3a2" .. progress .. "  " .. L.ALMOST .. "|r"
+			end
+			parts[#parts + 1] = progress
 		end
+		if data.elsewhere then parts[#parts + 1] = L.ELSEWHERE end
+		local sub = table.concat(parts, "  ·  ")
 
 		row.title:SetText(data.name)
 		row.sub:SetText(sub)
@@ -305,7 +354,9 @@ local function build()
 	frame.scrollBar:SetPoint("BOTTOMLEFT", frame.scrollBox, "BOTTOMRIGHT", 6, 0)
 
 	local view = CreateScrollBoxListLinearView()
-	view:SetElementExtent(ROW_HEIGHT)
+	view:SetElementExtentCalculator(function(_, data)
+		return data.kind == "header" and HEADER_HEIGHT or ROW_HEIGHT
+	end)
 	view:SetElementInitializer("Button", initRow)
 	ScrollUtil.InitScrollBoxListWithScrollBar(frame.scrollBox, frame.scrollBar, view)
 
@@ -357,6 +408,35 @@ local function updateSummary()
 	end
 end
 
+-- Turns a flat challenge list into header + rows, biggest open reward first.
+local function grouped(list)
+	local groups, order = {}, {}
+	for _, challenge in ipairs(list) do
+		local g = groups[challenge.group]
+		if not g then
+			g = { name = challenge.group, items = {}, points = 0 }
+			groups[challenge.group] = g
+			order[#order + 1] = g
+		end
+		g.items[#g.items + 1] = challenge
+		g.points = g.points + challenge.points
+	end
+	table.sort(order, function(a, b)
+		if a.points ~= b.points then return a.points > b.points end
+		return a.name < b.name
+	end)
+
+	local rows = {}
+	for _, g in ipairs(order) do
+		local collapsed = ns.db.collapsed[g.name]
+		rows[#rows + 1] = { kind = "header", name = g.name, count = #g.items, points = g.points, collapsed = collapsed }
+		if not collapsed then
+			for _, item in ipairs(g.items) do rows[#rows + 1] = item end
+		end
+	end
+	return rows
+end
+
 local function charRows()
 	local rows = {}
 	for key, c in pairs(ns.db.chars) do
@@ -405,11 +485,16 @@ function UI:Update()
 		tab:SetWidth(tab.label:GetStringWidth())
 	end
 
-	local rows = currentTab == "open" and open or currentTab == "done" and done or chars
+	local rows
+	if currentTab == "chars" then
+		rows = chars
+	else
+		rows = grouped(currentTab == "open" and open or done)
+	end
 	frame.scrollBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
 
 	frame.empty:SetText(currentTab == "open" and L.NOTHING_OPEN or L.NOTHING_DONE)
-	frame.empty:SetShown(#rows == 0)
+	frame.empty:SetShown(counts[currentTab] == 0)
 
 	frame.announce.label:SetText(L.ANNOUNCE .. ": " .. (ns.db.announce and L.ON or L.OFF))
 end
