@@ -15,8 +15,8 @@ local PATINA = { 0.435, 0.702, 0.635 }
 local TITLE_FONT = "Fonts\\MORPHEUS.TTF"
 local BODY_FONT  = "Fonts\\ARIALN.TTF"
 
-local WIDTH, HEIGHT = 400, 600
-local TRACK_WIDTH = WIDTH - 52
+local WIDTH, HEIGHT = 420, 620
+local MIN_W, MIN_H, MAX_W, MAX_H = 400, 480, 760, 1200
 local ROW_HEIGHT = 40
 local HEADER_HEIGHT = 28
 local FAVORITES = "__favorites"
@@ -63,12 +63,15 @@ end
 
 local function savePosition()
 	local point, _, relPoint, x, y = frame:GetPoint()
-	ns.db.window = { point, relPoint, x, y }
+	ns.db.window = { point, relPoint, x, y, w = frame:GetWidth(), h = frame:GetHeight() }
 end
 
 local function restorePosition()
 	frame:ClearAllPoints()
 	local pos = ns.db.window
+	if pos and pos.w then
+		frame:SetSize(math.max(MIN_W, math.min(pos.w, MAX_W)), math.max(MIN_H, math.min(pos.h, MAX_H)))
+	end
 	if pos then
 		frame:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
 	else
@@ -192,7 +195,9 @@ local function updateTrack()
 	for _, r in ipairs(rewards) do scale = math.max(scale, r.level) end
 	if scale <= 0 then scale = 1 end
 
-	local fill = math.min(current / scale, 1) * TRACK_WIDTH
+	-- the track stretches with the window, so measure it every time
+	local width = frame:GetWidth() - 52
+	local fill = math.min(current / scale, 1) * width
 	frame.fill:SetWidth(math.max(fill, 0.01))
 	frame.head:ClearAllPoints()
 	frame.head:SetPoint("CENTER", frame.track, "BOTTOMLEFT", fill, 7)
@@ -200,7 +205,7 @@ local function updateTrack()
 	local nextReward
 	for i, r in ipairs(rewards) do
 		local m = milestone(i)
-		local x = r.level / scale * TRACK_WIDTH
+		local x = r.level / scale * width
 		m.reward = r
 		m:ClearAllPoints()
 		m:SetPoint("BOTTOM", frame.track, "BOTTOMLEFT", x, 16)
@@ -541,8 +546,9 @@ end
 
 local function buildSearch()
 	local search = CreateFrame("EditBox", nil, frame)
-	search:SetSize(100, 20)
-	search:SetPoint("TOPRIGHT", -22, -194)
+	search:SetHeight(20)
+	search:SetPoint("TOPLEFT", 22, -226)
+	search:SetPoint("TOPRIGHT", -22, -226)
 	search:SetAutoFocus(false)
 	search:SetFont(BODY_FONT, 12, "")
 	search:SetTextColor(TEXT[1], TEXT[2], TEXT[3])
@@ -658,8 +664,9 @@ local function buildHeader()
 
 	-- the reward track: a line with the rewards hanging above it like charms
 	frame.track = CreateFrame("Frame", nil, frame)
-	frame.track:SetSize(TRACK_WIDTH, 44)
+	frame.track:SetHeight(44)
 	frame.track:SetPoint("TOPLEFT", 26, -112)
+	frame.track:SetPoint("TOPRIGHT", -26, -112)
 
 	local base = frame.track:CreateTexture(nil, "ARTWORK")
 	base:SetColorTexture(MUTED[1], MUTED[2], MUTED[3], 0.3)
@@ -698,6 +705,11 @@ local function build()
 		savePosition()
 	end)
 	frame:SetScript("OnShow", function() UI:Update() end)
+	frame:SetResizable(true)
+	frame:SetResizeBounds(MIN_W, MIN_H, MAX_W, MAX_H)
+	frame:SetScript("OnSizeChanged", function(self)
+		if self:IsShown() and self.track then updateTrack() end
+	end)
 	frame:Hide()
 	tinsert(UISpecialFrames, "LegacyPilotFrame")
 
@@ -742,7 +754,7 @@ local function build()
 	buildSearch()
 
 	frame.scrollBox = CreateFrame("Frame", nil, frame, "WowScrollBoxList")
-	frame.scrollBox:SetPoint("TOPLEFT", 16, -230)
+	frame.scrollBox:SetPoint("TOPLEFT", 16, -256)
 	frame.scrollBox:SetPoint("BOTTOMRIGHT", -26, 40)
 
 	frame.scrollBar = CreateFrame("EventFrame", nil, frame, "MinimalScrollBar")
@@ -771,9 +783,28 @@ local function build()
 	end)
 
 	local version = text(frame, 10, MUTED)
-	version:SetPoint("BOTTOMRIGHT", -14, 14)
+	version:SetPoint("BOTTOMRIGHT", -28, 14)
 	local getMeta = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
 	version:SetText("v" .. (getMeta(addonName, "Version") or "?"))
+
+	-- resize grip: three little diamonds in the corner, drag to resize
+	local grip = CreateFrame("Button", nil, frame)
+	grip:SetSize(18, 18)
+	grip:SetPoint("BOTTOMRIGHT", -3, 3)
+	grip.dots = {}
+	for i, pos in ipairs({ { 13, 5 }, { 8, 5 }, { 13, 10 } }) do
+		local d = diamond(grip, 3)
+		d:SetPoint("CENTER", grip, "BOTTOMLEFT", pos[1], pos[2])
+		paint(d, BRASS, 0.6)
+		grip.dots[i] = d
+	end
+	grip:SetScript("OnEnter", function(self) for _, d in ipairs(self.dots) do d:SetAlpha(1) end end)
+	grip:SetScript("OnLeave", function(self) for _, d in ipairs(self.dots) do d:SetAlpha(0.6) end end)
+	grip:SetScript("OnMouseDown", function() frame:StartSizing("BOTTOMRIGHT") end)
+	grip:SetScript("OnMouseUp", function()
+		frame:StopMovingOrSizing()
+		savePosition()
+	end)
 
 	restorePosition()
 end

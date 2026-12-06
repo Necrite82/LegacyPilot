@@ -1,3 +1,9 @@
+# 0.3.1
+
+- window can be resized: drag the little diamonds in the bottom right corner, size is saved
+- search got its own line under the tabs
+- the reward track stretches with the window
+
 # 0.3.0
 
 - new "Week" tab with the weekly reset countdown
