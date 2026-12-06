@@ -38,6 +38,24 @@ function Data:GetCharacterPoints()
 	return info.spent or 0, info.quantity or 0, info.maxQuantity or 0
 end
 
+-- How the character's points are split over the three trees (for the tooltip).
+local TREES = {
+	{ id = consts.LEGACY_TREE_PROFESSIONS_ID or 1187, name = "LEGACY_TREE_PROFESSIONS" },
+	{ id = consts.LEGACY_TREE_ADVENTURE_ID or 1188, name = "LEGACY_TREE_ADVENTURE" },
+	{ id = consts.LEGACY_TREE_PROGRESSION_ID or 1189, name = "LEGACY_TREE_PROGRESSION" },
+}
+
+function Data:GetTreeSpending()
+	local list = {}
+	for _, tree in ipairs(TREES) do
+		local configID = C_Traits.GetConfigIDByTreeID(tree.id)
+		local info = configID and C_Traits.GetTreeCurrencyInfo(configID, tree.id, false)
+		info = info and info[1]
+		list[#list + 1] = { name = _G[tree.name] or tree.name, spent = info and info.spentInTree or 0 }
+	end
+	return list
+end
+
 local function rewardName(reward)
 	if reward.name then return reward.name end
 	if reward.itemID then

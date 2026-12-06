@@ -229,16 +229,49 @@ local function updateTrack()
 	end
 end
 
+local MAX_PIPS = 18
+
+local function pip(i)
+	local p = frame.pips[i]
+	if not p then
+		p = diamond(frame.char, 6)
+		p:SetPoint("CENTER", frame.charName, "BOTTOMLEFT", 4 + (i - 1) * 8, -9)
+		frame.pips[i] = p
+	end
+	return p
+end
+
 local function updateSummary()
 	local earned, total = ns.Data:GetAccountPoints()
 	frame.points:SetText(earned)
-	frame.pointsMax:SetText("/ " .. total)
+	frame.pointsOf:SetText(L.OF:format(total))
 
+	SetPortraitTexture(frame.portrait, "player")
+	local color = classColor(select(2, UnitClass("player")))
+	frame.charName:SetText(UnitName("player"))
+	frame.charName:SetTextColor(color[1], color[2], color[3])
+
+	-- brass = spent, green = waiting to be spent
 	local spent, free, max = ns.Data:GetCharacterPoints()
-	frame.charValue:SetText((spent or 0) .. " / " .. (max or 0))
-	frame.charSub:SetText(L.FREE:format(free or 0))
-	local c = (free or 0) > 0 and PATINA or MUTED
-	frame.charSub:SetTextColor(c[1], c[2], c[3])
+	spent, free, max = spent or 0, free or 0, max or 0
+	local count = math.min(max, MAX_PIPS)
+	for i = 1, count do
+		local p = pip(i)
+		paint(p, i <= spent and BRASS or PATINA)
+		p:Show()
+	end
+	for i = count + 1, #frame.pips do frame.pips[i]:Hide() end
+
+	if free > 0 then
+		frame.charSub:SetText(L.FREE_SPEND:format(free))
+		frame.charSub:SetTextColor(PATINA[1], PATINA[2], PATINA[3])
+	elseif max == 0 then
+		frame.charSub:SetText(L.NO_POINTS)
+		frame.charSub:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
+	else
+		frame.charSub:SetText(L.ALL_SPENT:format(spent))
+		frame.charSub:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
+	end
 
 	updateTrack()
 end
@@ -520,23 +553,94 @@ local function buildSearch()
 	frame.search = search
 end
 
+local function accountTooltip(self)
+	local earned, total = ns.Data:GetAccountPoints()
+	GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+	GameTooltip:AddLine(L.POINTS_LABEL, BRASS[1], BRASS[2], BRASS[3])
+	GameTooltip:AddLine(L.TIP_ACCOUNT, TEXT[1], TEXT[2], TEXT[3], true)
+	GameTooltip:AddLine(" ")
+	GameTooltip:AddDoubleLine(L.TIP_EARNED, earned, MUTED[1], MUTED[2], MUTED[3], TEXT[1], TEXT[2], TEXT[3])
+	GameTooltip:AddDoubleLine(L.TIP_AVAILABLE, total, MUTED[1], MUTED[2], MUTED[3], TEXT[1], TEXT[2], TEXT[3])
+	GameTooltip:AddLine(" ")
+	GameTooltip:AddLine(L.TIP_TRACK, MUTED[1], MUTED[2], MUTED[3], true)
+	GameTooltip:Show()
+end
+
+local function characterTooltip(self)
+	local _, free = ns.Data:GetCharacterPoints()
+	local c = classColor(select(2, UnitClass("player")))
+	GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+	GameTooltip:AddLine(UnitName("player"), c[1], c[2], c[3])
+	GameTooltip:AddLine(L.TIP_CHAR, TEXT[1], TEXT[2], TEXT[3], true)
+	GameTooltip:AddLine(" ")
+	for _, tree in ipairs(ns.Data:GetTreeSpending()) do
+		GameTooltip:AddDoubleLine(tree.name, tree.spent, MUTED[1], MUTED[2], MUTED[3], BRASS[1], BRASS[2], BRASS[3])
+	end
+	local f = (free or 0) > 0 and PATINA or MUTED
+	GameTooltip:AddDoubleLine(L.TIP_FREE, free or 0, MUTED[1], MUTED[2], MUTED[3], f[1], f[2], f[3])
+	GameTooltip:AddLine(" ")
+	GameTooltip:AddLine(L.TIP_OPEN_TREE, MUTED[1], MUTED[2], MUTED[3])
+	GameTooltip:Show()
+end
+
+local function roundMask(parent, target)
+	local mask = parent:CreateMaskTexture()
+	mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	mask:SetAllPoints(target)
+	target:AddMaskTexture(mask)
+end
+
 local function buildHeader()
-	local label = text(frame, 10, MUTED)
-	label:SetPoint("TOPLEFT", 22, -60)
+	-- account: one big number, and in plain words what it is
+	local account = CreateFrame("Frame", nil, frame)
+	account:SetSize(170, 54)
+	account:SetPoint("TOPLEFT", 22, -56)
+	account:EnableMouse(true)
+	account:SetScript("OnEnter", accountTooltip)
+	account:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+	local label = text(account, 10, MUTED)
+	label:SetPoint("TOPLEFT")
 	label:SetText(L.POINTS_LABEL:upper())
 
-	frame.points = text(frame, 36, BRASS, TITLE_FONT)
+	frame.points = text(account, 36, BRASS, TITLE_FONT)
 	frame.points:SetPoint("TOPLEFT", label, "BOTTOMLEFT", -1, -2)
-	frame.pointsMax = text(frame, 14, MUTED)
-	frame.pointsMax:SetPoint("BOTTOMLEFT", frame.points, "BOTTOMRIGHT", 6, 6)
+	frame.pointsOf = text(account, 13, TEXT)
+	frame.pointsOf:SetPoint("TOPLEFT", frame.points, "TOPRIGHT", 8, -7)
+	frame.pointsHint = text(account, 10, MUTED)
+	frame.pointsHint:SetPoint("TOPLEFT", frame.pointsOf, "BOTTOMLEFT", 0, -3)
+	frame.pointsHint:SetText(L.POINTS_HINT)
 
-	local charLabel = text(frame, 10, MUTED)
-	charLabel:SetPoint("TOPLEFT", 250, -60)
-	charLabel:SetText(L.CHARACTER:upper())
-	frame.charValue = text(frame, 18, TEXT)
-	frame.charValue:SetPoint("TOPLEFT", charLabel, "BOTTOMLEFT", 0, -6)
-	frame.charSub = text(frame, 11, MUTED)
-	frame.charSub:SetPoint("TOPLEFT", frame.charValue, "BOTTOMLEFT", 0, -3)
+	-- character: portrait in a brass ring, one diamond per usable point
+	local char = CreateFrame("Button", nil, frame)
+	char:SetSize(176, 54)
+	char:SetPoint("TOPRIGHT", -22, -56)
+	char:SetScript("OnEnter", characterTooltip)
+	char:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	char:SetScript("OnClick", function()
+		if ToggleLegacySystemUI then ToggleLegacySystemUI() end
+	end)
+	frame.char = char
+
+	local ring = char:CreateTexture(nil, "BACKGROUND")
+	ring:SetColorTexture(BRASS[1], BRASS[2], BRASS[3], 1)
+	ring:SetSize(44, 44)
+	ring:SetPoint("LEFT", 0, 0)
+	roundMask(char, ring)
+
+	frame.portrait = char:CreateTexture(nil, "ARTWORK")
+	frame.portrait:SetSize(40, 40)
+	frame.portrait:SetPoint("CENTER", ring)
+	roundMask(char, frame.portrait)
+
+	frame.charName = text(char, 13, TEXT)
+	frame.charName:SetPoint("TOPLEFT", ring, "TOPRIGHT", 10, -1)
+	frame.charName:SetPoint("RIGHT", 0, 0)
+
+	frame.pips = {}
+	frame.charSub = text(char, 10, MUTED)
+	frame.charSub:SetPoint("TOPLEFT", frame.charName, "BOTTOMLEFT", 0, -19)
+	frame.charSub:SetPoint("RIGHT", 0, 0)
 
 	-- the reward track: a line with the rewards hanging above it like charms
 	frame.track = CreateFrame("Frame", nil, frame)

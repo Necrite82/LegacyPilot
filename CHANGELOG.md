@@ -1,3 +1,10 @@
+# 0.2.1
+
+- header explains itself: "4 of 65 - collected, shared by all characters"
+- character block with your portrait and one diamond per point (brass = spent, green = free)
+- tooltips explain account vs. character points and show the split over the three trees
+- click the character block to open the Legacy window and spend points
+
 # 0.2.0
 
 - new header: big point count and a reward track with every reward as an icon
