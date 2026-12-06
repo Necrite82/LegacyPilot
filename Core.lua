@@ -26,6 +26,16 @@ end
 
 function ns:Refresh()
 	self.Data:Snapshot()
+
+	-- remind once per login, and again whenever a new point shows up
+	local _, free = self.Data:GetCharacterPoints()
+	free = free or 0
+	if free > 0 and free > (self.lastFree or 0) then
+		self.Print(L.FREE_POINTS:format(free))
+	end
+	self.lastFree = free
+	self:UpdateMinimapBadge(free)
+
 	if self.UI then
 		self.UI:Update()
 	end

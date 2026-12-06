@@ -17,6 +17,7 @@ local L = {
 	CHAR_LINE      = "Level %d  ·  class %d/%d  ·  %s",
 	YOU            = "(you)",
 	ALMOST         = "almost",
+	FREE_POINTS    = "%d Legacy point(s) free on this character - spend them in the Legacy window.",
 	CLICK_HINT     = "Click: open in the Legacy window\nShift-click: link in chat",
 	ANNOUNCE       = "Guild message",
 	ON             = "on",
@@ -44,6 +45,7 @@ if GetLocale() == "deDE" then
 	L.CHAR_LINE    = "Stufe %d  ·  Klasse %d/%d  ·  %s"
 	L.YOU          = "(du)"
 	L.ALMOST       = "fast geschafft"
+	L.FREE_POINTS  = "%d Legacy-Punkt(e) frei auf diesem Charakter - verteile sie im Legacy-Fenster."
 	L.CLICK_HINT   = "Klick: im Legacy-Fenster öffnen\nShift-Klick: in den Chat verlinken"
 	L.ANNOUNCE     = "Gildenmeldung"
 	L.ON           = "an"

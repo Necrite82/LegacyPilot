@@ -25,6 +25,10 @@ local function showTooltip(self)
 	if ns.Data:IsUnlocked() then
 		local earned, total = ns.Data:GetAccountPoints()
 		GameTooltip:AddDoubleLine(L.ACCOUNT, earned .. " / " .. total, 0.85, 0.83, 0.79, 0.85, 0.83, 0.79)
+		local _, free = ns.Data:GetCharacterPoints()
+		if free and free > 0 then
+			GameTooltip:AddDoubleLine(L.CHARACTER, L.FREE:format(free), 0.85, 0.83, 0.79, 0.435, 0.702, 0.635)
+		end
 		local level, name = ns.Data:GetNextReward()
 		if level then
 			GameTooltip:AddDoubleLine(L.NEXT_REWARD, name .. " (" .. level .. ")", 0.85, 0.83, 0.79, 0.435, 0.702, 0.635)
@@ -58,6 +62,14 @@ function ns:SetupMinimapButton()
 	icon:SetSize(17, 17)
 	icon:SetPoint("TOPLEFT", 7, -6)
 
+	-- green diamond in the corner when this character has points to spend
+	button.badge = button:CreateTexture(nil, "OVERLAY", nil, 2)
+	button.badge:SetColorTexture(0.435, 0.702, 0.635, 1)
+	button.badge:SetSize(7, 7)
+	button.badge:SetRotation(math.rad(45))
+	button.badge:SetPoint("CENTER", button, "TOPRIGHT", -7, -7)
+	button.badge:Hide()
+
 	local border = button:CreateTexture(nil, "OVERLAY")
 	border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
 	border:SetSize(53, 53)
@@ -82,6 +94,12 @@ function ns:SetupMinimapButton()
 
 	place()
 	button:SetShown(not ns.db.minimap.hide)
+end
+
+function ns:UpdateMinimapBadge(free)
+	if button then
+		button.badge:SetShown((free or 0) > 0)
+	end
 end
 
 function ns:ToggleMinimapButton()

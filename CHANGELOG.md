@@ -1,3 +1,8 @@
+# 0.1.4
+
+- reminder in chat when the character has unspent Legacy points (on login and when a new one comes in)
+- small green diamond on the minimap button while points are free
+
 # 0.1.3
 
 - challenges are grouped by category (professions, exploration, ...), click a header to fold it
