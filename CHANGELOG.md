@@ -1,3 +1,11 @@
+# 0.2.0
+
+- new header: big point count and a reward track with every reward as an icon
+- hover a reward for the real item/mount tooltip, ctrl-click to preview it
+- categories start folded
+- move categories up and down with the little arrows, the order is saved
+- star a challenge to pin it in "Favorites" at the top
+
 # 0.1.5
 
 - search field above the list (name, description, category; Esc clears it)

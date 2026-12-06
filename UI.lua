@@ -5,7 +5,7 @@ local UI = {}
 ns.UI = UI
 
 -- Look: dark ink page, one brass hairline, verdigris for anything still to do.
--- Morpheus for the title only, Arial Narrow for the rest. No textures needed.
+-- Morpheus for the title and the big number, Arial Narrow for the rest.
 local INK    = { 0.059, 0.067, 0.075, 0.95 }
 local BRASS  = { 0.722, 0.592, 0.353 }
 local TEXT   = { 0.855, 0.831, 0.792 }
@@ -15,12 +15,15 @@ local PATINA = { 0.435, 0.702, 0.635 }
 local TITLE_FONT = "Fonts\\MORPHEUS.TTF"
 local BODY_FONT  = "Fonts\\ARIALN.TTF"
 
-local WIDTH, HEIGHT = 400, 520
+local WIDTH, HEIGHT = 400, 600
+local TRACK_WIDTH = WIDTH - 52
 local ROW_HEIGHT = 40
 local HEADER_HEIGHT = 28
+local FAVORITES = "__favorites"
 
 local frame
 local currentTab = "open"
+local searching = false
 
 local function text(parent, size, color, font)
 	local fs = parent:CreateFontString(nil, "OVERLAY")
@@ -39,8 +42,8 @@ local function line(parent, alpha, height)
 end
 
 -- the little rotated square is the addon's mark: title, list rows, everywhere
-local function diamond(parent, size)
-	local tex = parent:CreateTexture(nil, "OVERLAY")
+local function diamond(parent, size, layer)
+	local tex = parent:CreateTexture(nil, layer or "OVERLAY")
 	tex:SetColorTexture(1, 1, 1, 1)
 	tex:SetSize(size, size)
 	tex:SetRotation(math.rad(45))
@@ -73,49 +76,176 @@ local function restorePosition()
 	end
 end
 
-local function buildStat(parent, x, width, label)
-	local stat = {}
-	stat.label = text(parent, 10, MUTED)
-	stat.label:SetPoint("TOPLEFT", x, -62)
-	stat.label:SetText(label:upper())
-
-	stat.value = text(parent, 18, TEXT)
-	stat.value:SetPoint("TOPLEFT", stat.label, "BOTTOMLEFT", 0, -4)
-	stat.value:SetWidth(width)
-
-	stat.sub = text(parent, 11, MUTED)
-	stat.sub:SetPoint("TOPLEFT", stat.value, "BOTTOMLEFT", 0, -3)
-	stat.sub:SetWidth(width)
-	return stat
+-- groups start folded, favorites start open
+local function isOpen(key)
+	if searching then return true end
+	local value = ns.db.expanded[key]
+	if value == nil then return key == FAVORITES end
+	return value
 end
 
-local function buildTabs()
-	frame.tabs = {}
-	local order = { "open", "done", "chars" }
-	local prev
-	for _, key in ipairs(order) do
-		local tab = CreateFrame("Button", nil, frame)
-		tab:SetHeight(20)
-		tab.label = text(tab, 13, MUTED)
-		tab.label:SetPoint("LEFT")
-		tab.underline = line(tab, 1, 2)
-		tab.underline:SetPoint("BOTTOMLEFT", 0, -4)
-		tab.underline:SetPoint("BOTTOMRIGHT", 0, -4)
-		paint(tab.underline, PATINA)
-		tab:SetScript("OnClick", function()
-			currentTab = key
-			UI:Update()
-		end)
-
-		if prev then
-			tab:SetPoint("LEFT", prev, "RIGHT", 22, 0)
-		else
-			tab:SetPoint("TOPLEFT", 22, -146)
+local function moveGroup(name, step)
+	local order = UI.visibleOrder or {}
+	for i, value in ipairs(order) do
+		if value == name then
+			local j = i + step
+			if order[j] then
+				order[i], order[j] = order[j], order[i]
+			end
+			break
 		end
-		prev = tab
-		frame.tabs[key] = tab
+	end
+
+	-- keep groups that aren't on screen right now (other tab, search) where they were
+	local seen = {}
+	for _, value in ipairs(order) do seen[value] = true end
+	for _, value in ipairs(ns.db.groupOrder) do
+		if not seen[value] then order[#order + 1] = value end
+	end
+	ns.db.groupOrder = order
+	UI:Update()
+end
+
+----------------------------------------------------------------------
+-- header: big point count, character points, reward track
+----------------------------------------------------------------------
+
+local function rewardTooltip(button)
+	local r = button.reward
+	GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+
+	local shown = false
+	if r.itemID then
+		GameTooltip:SetItemByID(r.itemID)
+		shown = true
+	elseif r.mountID and C_MountJournal then
+		local _, spellID = C_MountJournal.GetMountInfoByID(r.mountID)
+		if spellID then
+			GameTooltip:SetMountBySpellID(spellID)
+			shown = true
+		end
+	elseif r.spellID then
+		GameTooltip:SetSpellByID(r.spellID)
+		shown = true
+	end
+	if not shown then
+		GameTooltip:AddLine(r.name, TEXT[1], TEXT[2], TEXT[3])
+		if r.description and r.description ~= "" then
+			GameTooltip:AddLine(r.description, MUTED[1], MUTED[2], MUTED[3], true)
+		end
+	end
+
+	GameTooltip:AddLine(" ")
+	if r.reached then
+		GameTooltip:AddLine(L.REWARD_DONE, BRASS[1], BRASS[2], BRASS[3])
+	else
+		GameTooltip:AddLine(L.AT_POINTS:format(r.level), PATINA[1], PATINA[2], PATINA[3])
+	end
+	if r.itemID or r.mountID then
+		GameTooltip:AddLine(L.PREVIEW_HINT, MUTED[1], MUTED[2], MUTED[3])
+	end
+	GameTooltip:Show()
+end
+
+local function previewReward(button)
+	local r = button.reward
+	if not IsModifiedClick("DRESSUP") then return end
+	if r.itemID and DressUpItemLink then
+		DressUpItemLink("item:" .. r.itemID)
+	elseif r.mountID and DressUpMount then
+		DressUpMount(r.mountID)
 	end
 end
+
+local function milestone(i)
+	frame.milestones = frame.milestones or {}
+	local m = frame.milestones[i]
+	if m then return m end
+
+	m = CreateFrame("Button", nil, frame.track)
+	m:SetSize(24, 24)
+
+	m.frameTex = m:CreateTexture(nil, "BACKGROUND")
+	m.frameTex:SetAllPoints()
+	m.frameTex:SetColorTexture(1, 1, 1, 1)
+
+	m.icon = m:CreateTexture(nil, "ARTWORK")
+	m.icon:SetPoint("TOPLEFT", 1, -1)
+	m.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+	m.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+	m.tick = diamond(frame.track, 7)
+
+	m:SetScript("OnEnter", rewardTooltip)
+	m:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	m:SetScript("OnClick", previewReward)
+
+	frame.milestones[i] = m
+	return m
+end
+
+local function updateTrack()
+	local rewards, current = ns.Data:GetRewards()
+	local _, total = ns.Data:GetAccountPoints()
+
+	local scale = total
+	for _, r in ipairs(rewards) do scale = math.max(scale, r.level) end
+	if scale <= 0 then scale = 1 end
+
+	local fill = math.min(current / scale, 1) * TRACK_WIDTH
+	frame.fill:SetWidth(math.max(fill, 0.01))
+	frame.head:ClearAllPoints()
+	frame.head:SetPoint("CENTER", frame.track, "BOTTOMLEFT", fill, 7)
+
+	local nextReward
+	for i, r in ipairs(rewards) do
+		local m = milestone(i)
+		local x = r.level / scale * TRACK_WIDTH
+		m.reward = r
+		m:ClearAllPoints()
+		m:SetPoint("BOTTOM", frame.track, "BOTTOMLEFT", x, 16)
+		m.icon:SetTexture(r.icon or 134400)
+		m.icon:SetDesaturated(not r.reached)
+		m.icon:SetAlpha(r.reached and 1 or 0.6)
+		paint(m.frameTex, r.reached and BRASS or MUTED, r.reached and 1 or 0.5)
+		m.tick:ClearAllPoints()
+		m.tick:SetPoint("CENTER", frame.track, "BOTTOMLEFT", x, 7)
+		paint(m.tick, r.reached and BRASS or MUTED)
+		m:Show()
+		m.tick:Show()
+		if not r.reached and not nextReward then nextReward = r end
+	end
+	for i = #rewards + 1, #(frame.milestones or {}) do
+		frame.milestones[i]:Hide()
+		frame.milestones[i].tick:Hide()
+	end
+
+	if nextReward then
+		frame.nextReward:SetText(L.NEXT_LINE:format(nextReward.name, nextReward.level - current))
+	elseif #rewards > 0 then
+		frame.nextReward:SetText(L.ALL_REWARDS)
+	else
+		frame.nextReward:SetText("")
+	end
+end
+
+local function updateSummary()
+	local earned, total = ns.Data:GetAccountPoints()
+	frame.points:SetText(earned)
+	frame.pointsMax:SetText("/ " .. total)
+
+	local spent, free, max = ns.Data:GetCharacterPoints()
+	frame.charValue:SetText((spent or 0) .. " / " .. (max or 0))
+	frame.charSub:SetText(L.FREE:format(free or 0))
+	local c = (free or 0) > 0 and PATINA or MUTED
+	frame.charSub:SetTextColor(c[1], c[2], c[3])
+
+	updateTrack()
+end
+
+----------------------------------------------------------------------
+-- list rows
+----------------------------------------------------------------------
 
 local function showTooltip(row)
 	local data = row.data
@@ -152,12 +282,16 @@ end
 
 local function onRowClick(row)
 	local data = row.data
-	if data and data.kind == "header" then
-		ns.db.collapsed[data.name] = not ns.db.collapsed[data.name] or nil
-		UI:Update()
+	if not data then return end
+
+	if data.kind == "header" then
+		if not searching then
+			ns.db.expanded[data.key] = not isOpen(data.key)
+			UI:Update()
+		end
 		return
 	end
-	if not data or data.kind ~= "challenge" then return end
+	if data.kind ~= "challenge" then return end
 
 	if IsModifiedClick("CHATLINK") then
 		local insertLink = ChatEdit_InsertLink or (ChatFrameUtil and ChatFrameUtil.InsertLink)
@@ -168,58 +302,146 @@ local function onRowClick(row)
 	end
 end
 
-local function initRow(row, data)
-	if not row.title then
-		row.hl = row:CreateTexture(nil, "BACKGROUND")
-		row.hl:SetAllPoints()
-		row.hl:SetColorTexture(1, 1, 1, 0.04)
-		row.hl:Hide()
+local function smallButton(row, atlas, onClick)
+	local b = CreateFrame("Button", nil, row)
+	b:SetSize(14, 14)
+	b.tex = b:CreateTexture(nil, "ARTWORK")
+	b.tex:SetAllPoints()
+	b.tex:SetAtlas(atlas)
+	b:SetScript("OnClick", onClick)
+	b:SetScript("OnEnter", function(self) self:SetAlpha(1) end)
+	b:SetScript("OnLeave", function(self) self:SetAlpha(self.restAlpha or 0.35) end)
+	return b
+end
 
-		row.mark = diamond(row, 6)
-		row.mark:SetPoint("LEFT", 6, 0)
+local function createRow(row)
+	row.hl = row:CreateTexture(nil, "BACKGROUND")
+	row.hl:SetAllPoints()
+	row.hl:SetColorTexture(1, 1, 1, 0.04)
+	row.hl:Hide()
 
-		row.title = text(row, 13, TEXT)
-		row.title:SetPoint("TOPLEFT", 22, -6)
-		row.title:SetPoint("RIGHT", -60, 0)
+	row.mark = diamond(row, 6)
+	row.mark:SetPoint("LEFT", 6, 0)
 
-		row.sub = text(row, 10.5, MUTED)
-		row.sub:SetPoint("TOPLEFT", row.title, "BOTTOMLEFT", 0, -3)
-		row.sub:SetPoint("RIGHT", -60, 0)
+	row.title = text(row, 13, TEXT)
+	row.sub = text(row, 10.5, MUTED)
 
-		row.right = text(row, 14, PATINA)
-		row.right:SetPoint("RIGHT", -10, 0)
-		row.right:SetJustifyH("RIGHT")
+	row.right = text(row, 14, PATINA)
+	row.right:SetPoint("RIGHT", -10, 0)
+	row.right:SetJustifyH("RIGHT")
 
-		row.sep = line(row, 0.12)
-		row.sep:SetPoint("BOTTOMLEFT", 4, 0)
-		row.sep:SetPoint("BOTTOMRIGHT", -4, 0)
+	row.sep = line(row, 0.12)
+	row.sep:SetPoint("BOTTOMLEFT", 4, 0)
+	row.sep:SetPoint("BOTTOMRIGHT", -4, 0)
 
-		row:SetScript("OnEnter", function(self)
-			self.hl:Show()
-			showTooltip(self)
-		end)
-		row:SetScript("OnLeave", function(self)
-			self.hl:Hide()
-			GameTooltip:Hide()
-		end)
-		row:SetScript("OnClick", onRowClick)
+	row.star = smallButton(row, "auctionhouse-icon-favorite-off", function(self)
+		local id = self:GetParent().data.id
+		ns.db.favorites[id] = not ns.db.favorites[id] or nil
+		UI:Update()
+	end)
+	row.star:SetPoint("RIGHT", -40, 0)
+
+	row.up = smallButton(row, "minimal-scrollbar-arrow-top", function(self)
+		moveGroup(self:GetParent().data.key, -1)
+	end)
+	row.down = smallButton(row, "minimal-scrollbar-arrow-bottom", function(self)
+		moveGroup(self:GetParent().data.key, 1)
+	end)
+	row.down:SetPoint("RIGHT", -42, 0)
+	row.up:SetPoint("RIGHT", row.down, "LEFT", -4, 0)
+
+	row:SetScript("OnEnter", function(self)
+		self.hl:Show()
+		showTooltip(self)
+	end)
+	row:SetScript("OnLeave", function(self)
+		self.hl:Hide()
+		GameTooltip:Hide()
+	end)
+	row:SetScript("OnClick", onRowClick)
+end
+
+local function initHeader(row, data)
+	local open = isOpen(data.key)
+
+	row.title:SetFont(BODY_FONT, 11, "")
+	row.title:ClearAllPoints()
+	row.title:SetPoint("LEFT", 22, -2)
+	row.title:SetPoint("RIGHT", -80, 0)
+	row.title:SetText((open and "-  " or "+  ") .. data.name:upper() .. "   |cff86837e" .. data.count .. "|r")
+	local c = data.key == FAVORITES and PATINA or BRASS
+	row.title:SetTextColor(c[1], c[2], c[3])
+
+	row.right:SetFont(BODY_FONT, 11, "")
+	row.right:SetText(data.points > 0 and ("+" .. data.points) or "")
+	row.right:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
+	paint(row.mark, c, open and 1 or 0.4)
+
+	row.up:SetShown(data.movable and not data.first)
+	row.down:SetShown(data.movable and not data.last)
+end
+
+local function initChallenge(row, data)
+	local parts = {}
+	if data.category then parts[#parts + 1] = data.category end
+	if not data.done and data.need then
+		local progress = data.have .. "/" .. data.need
+		if data.have / data.need >= 0.75 then
+			progress = "|cff6fb3a2" .. progress .. "  " .. L.ALMOST .. "|r"
+		end
+		parts[#parts + 1] = progress
+	end
+	if data.elsewhere then parts[#parts + 1] = L.ELSEWHERE end
+
+	row.title:SetText(data.name)
+	row.sub:SetText(table.concat(parts, "  ·  "))
+	row.right:SetText("+" .. data.points)
+
+	if data.done then
+		row.title:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
+		row.right:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
+		paint(row.mark, BRASS)
+	else
+		row.title:SetTextColor(TEXT[1], TEXT[2], TEXT[3])
+		row.right:SetTextColor(PATINA[1], PATINA[2], PATINA[3])
+		paint(row.mark, PATINA, data.elsewhere and 0.45 or 1)
 	end
 
-	row.data = data
-	row.sub:SetShown(data.kind ~= "header")
-	row.sep:SetAlpha(data.kind == "header" and 0.45 or 0.12)
+	local fav = ns.db.favorites[data.id]
+	row.star.tex:SetAtlas(fav and "auctionhouse-icon-favorite" or "auctionhouse-icon-favorite-off")
+	row.star.restAlpha = fav and 1 or 0.25
+	row.star:SetAlpha(row.star.restAlpha)
+	row.star:Show()
+end
 
-	if data.kind == "header" then
-		row.title:SetFont(BODY_FONT, 11, "")
-		row.title:ClearAllPoints()
-		row.title:SetPoint("LEFT", 22, -2)
-		row.title:SetPoint("RIGHT", -60, 0)
-		row.title:SetText((data.collapsed and "+  " or "") .. data.name:upper() .. "   |cff86837e" .. data.count .. "|r")
-		row.title:SetTextColor(BRASS[1], BRASS[2], BRASS[3])
-		row.right:SetFont(BODY_FONT, 11, "")
-		row.right:SetText(data.points > 0 and ("+" .. data.points) or "")
-		row.right:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
-		paint(row.mark, BRASS, data.collapsed and 0.4 or 1)
+local function initChar(row, data)
+	local c = data.char
+	local color = classColor(c.class)
+
+	local name = c.name
+	if data.key == ns.playerKey then name = name .. "  |cff86837e" .. L.YOU .. "|r" end
+	if data.best then name = name .. "  |cff6fb3a2" .. L.BEST_ALT .. "|r" end
+	row.title:SetText(name)
+	row.title:SetTextColor(color[1], color[2], color[3])
+	row.sub:SetText(L.CHAR_LINE:format(c.level or 0, c.classDone or 0, c.classTotal or 0, date(L.DATE, c.seen or 0)))
+	row.right:SetText((c.spent or 0) .. "/" .. (c.max or 0))
+	row.right:SetTextColor(TEXT[1], TEXT[2], TEXT[3])
+	paint(row.mark, color)
+end
+
+local function initRow(row, data)
+	if not row.title then createRow(row) end
+	row.data = data
+
+	local header = data.kind == "header"
+	row.sub:SetShown(not header)
+	row.sep:SetAlpha(header and 0.45 or 0.12)
+	row.star:Hide()
+	row.up:Hide()
+	row.down:Hide()
+
+	if header then
+		initHeader(row, data)
 		return
 	end
 
@@ -227,49 +449,121 @@ local function initRow(row, data)
 	row.title:ClearAllPoints()
 	row.title:SetPoint("TOPLEFT", 22, -6)
 	row.title:SetPoint("RIGHT", -60, 0)
+	row.sub:ClearAllPoints()
+	row.sub:SetPoint("TOPLEFT", row.title, "BOTTOMLEFT", 0, -3)
+	row.sub:SetPoint("RIGHT", -60, 0)
 	row.right:SetFont(BODY_FONT, 14, "")
 
 	if data.kind == "challenge" then
-		local parts = {}
-		if data.category then parts[#parts + 1] = data.category end
-		if not data.done and data.need then
-			local progress = data.have .. "/" .. data.need
-			if data.have / data.need >= 0.75 then
-				progress = "|cff6fb3a2" .. progress .. "  " .. L.ALMOST .. "|r"
-			end
-			parts[#parts + 1] = progress
-		end
-		if data.elsewhere then parts[#parts + 1] = L.ELSEWHERE end
-		local sub = table.concat(parts, "  ·  ")
-
-		row.title:SetText(data.name)
-		row.sub:SetText(sub)
-		row.right:SetText("+" .. data.points)
-
-		if data.done then
-			row.title:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
-			row.right:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
-			paint(row.mark, BRASS)
-		else
-			row.title:SetTextColor(TEXT[1], TEXT[2], TEXT[3])
-			row.right:SetTextColor(PATINA[1], PATINA[2], PATINA[3])
-			paint(row.mark, PATINA, data.elsewhere and 0.45 or 1)
-		end
+		initChallenge(row, data)
 	else
-		local c = data.char
-		local color = classColor(c.class)
-		local isMe = data.key == ns.playerKey
-
-		local name = c.name
-		if isMe then name = name .. "  |cff86837e" .. L.YOU .. "|r" end
-		if data.best then name = name .. "  |cff6fb3a2" .. L.BEST_ALT .. "|r" end
-		row.title:SetText(name)
-		row.title:SetTextColor(color[1], color[2], color[3])
-		row.sub:SetText(L.CHAR_LINE:format(c.level or 0, c.classDone or 0, c.classTotal or 0, date(L.DATE, c.seen or 0)))
-		row.right:SetText((c.spent or 0) .. "/" .. (c.max or 0))
-		row.right:SetTextColor(TEXT[1], TEXT[2], TEXT[3])
-		paint(row.mark, color)
+		initChar(row, data)
 	end
+end
+
+----------------------------------------------------------------------
+-- window
+----------------------------------------------------------------------
+
+local function buildTabs()
+	frame.tabs = {}
+	local prev
+	for _, key in ipairs({ "open", "done", "chars" }) do
+		local tab = CreateFrame("Button", nil, frame)
+		tab:SetHeight(20)
+		tab.label = text(tab, 13, MUTED)
+		tab.label:SetPoint("LEFT")
+		tab.underline = line(tab, 1, 2)
+		tab.underline:SetPoint("BOTTOMLEFT", 0, -4)
+		tab.underline:SetPoint("BOTTOMRIGHT", 0, -4)
+		paint(tab.underline, PATINA)
+		tab:SetScript("OnClick", function()
+			currentTab = key
+			UI:Update()
+		end)
+
+		if prev then
+			tab:SetPoint("LEFT", prev, "RIGHT", 22, 0)
+		else
+			tab:SetPoint("TOPLEFT", 22, -196)
+		end
+		prev = tab
+		frame.tabs[key] = tab
+	end
+end
+
+local function buildSearch()
+	local search = CreateFrame("EditBox", nil, frame)
+	search:SetSize(110, 20)
+	search:SetPoint("TOPRIGHT", -22, -194)
+	search:SetAutoFocus(false)
+	search:SetFont(BODY_FONT, 12, "")
+	search:SetTextColor(TEXT[1], TEXT[2], TEXT[3])
+	search:SetMaxLetters(40)
+	local underline = line(search, 0.35)
+	underline:SetPoint("BOTTOMLEFT", 0, -2)
+	underline:SetPoint("BOTTOMRIGHT", 0, -2)
+	search.placeholder = text(search, 12, MUTED)
+	search.placeholder:SetPoint("LEFT")
+	search.placeholder:SetText(L.SEARCH)
+	search:SetScript("OnTextChanged", function(self)
+		self.placeholder:SetShown(self:GetText() == "" and not self:HasFocus())
+		UI:Update()
+	end)
+	search:SetScript("OnEditFocusGained", function(self) self.placeholder:Hide() end)
+	search:SetScript("OnEditFocusLost", function(self) self.placeholder:SetShown(self:GetText() == "") end)
+	search:SetScript("OnEscapePressed", function(self)
+		self:SetText("")
+		self:ClearFocus()
+	end)
+	search:SetScript("OnEnterPressed", search.ClearFocus)
+	frame.search = search
+end
+
+local function buildHeader()
+	local label = text(frame, 10, MUTED)
+	label:SetPoint("TOPLEFT", 22, -60)
+	label:SetText(L.POINTS_LABEL:upper())
+
+	frame.points = text(frame, 36, BRASS, TITLE_FONT)
+	frame.points:SetPoint("TOPLEFT", label, "BOTTOMLEFT", -1, -2)
+	frame.pointsMax = text(frame, 14, MUTED)
+	frame.pointsMax:SetPoint("BOTTOMLEFT", frame.points, "BOTTOMRIGHT", 6, 6)
+
+	local charLabel = text(frame, 10, MUTED)
+	charLabel:SetPoint("TOPLEFT", 250, -60)
+	charLabel:SetText(L.CHARACTER:upper())
+	frame.charValue = text(frame, 18, TEXT)
+	frame.charValue:SetPoint("TOPLEFT", charLabel, "BOTTOMLEFT", 0, -6)
+	frame.charSub = text(frame, 11, MUTED)
+	frame.charSub:SetPoint("TOPLEFT", frame.charValue, "BOTTOMLEFT", 0, -3)
+
+	-- the reward track: a line with the rewards hanging above it like charms
+	frame.track = CreateFrame("Frame", nil, frame)
+	frame.track:SetSize(TRACK_WIDTH, 44)
+	frame.track:SetPoint("TOPLEFT", 26, -112)
+
+	local base = frame.track:CreateTexture(nil, "ARTWORK")
+	base:SetColorTexture(MUTED[1], MUTED[2], MUTED[3], 0.3)
+	base:SetHeight(2)
+	base:SetPoint("BOTTOMLEFT", 0, 6)
+	base:SetPoint("BOTTOMRIGHT", 0, 6)
+
+	frame.fill = frame.track:CreateTexture(nil, "ARTWORK", nil, 1)
+	frame.fill:SetColorTexture(PATINA[1], PATINA[2], PATINA[3], 1)
+	frame.fill:SetHeight(2)
+	frame.fill:SetPoint("BOTTOMLEFT", 0, 6)
+
+	frame.head = diamond(frame.track, 10, "OVERLAY")
+	paint(frame.head, PATINA)
+
+	frame.nextReward = text(frame, 11, MUTED)
+	frame.nextReward:SetPoint("TOPLEFT", 22, -162)
+	frame.nextReward:SetPoint("RIGHT", -22, 0)
+
+	local rule = line(frame, 0.35)
+	rule:SetPoint("TOPLEFT", 22, -182)
+	rule:SetPoint("TOPRIGHT", -18, -182)
 end
 
 local function build()
@@ -325,57 +619,12 @@ local function build()
 	close:SetScript("OnLeave", function(self) self.label:SetTextColor(MUTED[1], MUTED[2], MUTED[3]) end)
 	close:SetScript("OnClick", function() frame:Hide() end)
 
-	frame.account = buildStat(frame, 22, 110, L.ACCOUNT)
-	frame.character = buildStat(frame, 146, 100, L.CHARACTER)
-	frame.reward = buildStat(frame, 260, 124, L.NEXT_REWARD)
-	frame.reward.value:SetFont(BODY_FONT, 13, "")
-	frame.reward.value:SetWordWrap(true)
-	frame.reward.value:SetMaxLines(2)
-
-	-- progress for the account points, deliberately thin
-	frame.track = frame:CreateTexture(nil, "ARTWORK")
-	frame.track:SetColorTexture(MUTED[1], MUTED[2], MUTED[3], 0.25)
-	frame.track:SetSize(104, 3)
-	frame.track:SetPoint("TOPLEFT", frame.account.value, "BOTTOMLEFT", 0, -20)
-	frame.fill = frame:CreateTexture(nil, "OVERLAY")
-	frame.fill:SetColorTexture(PATINA[1], PATINA[2], PATINA[3], 1)
-	frame.fill:SetHeight(3)
-	frame.fill:SetPoint("LEFT", frame.track)
-
-	local rule = line(frame, 0.35)
-	rule:SetPoint("TOPLEFT", 22, -132)
-	rule:SetPoint("TOPRIGHT", -18, -132)
-
+	buildHeader()
 	buildTabs()
-
-	local search = CreateFrame("EditBox", nil, frame)
-	search:SetSize(110, 20)
-	search:SetPoint("TOPRIGHT", -22, -144)
-	search:SetAutoFocus(false)
-	search:SetFont(BODY_FONT, 12, "")
-	search:SetTextColor(TEXT[1], TEXT[2], TEXT[3])
-	search:SetMaxLetters(40)
-	local underline = line(search, 0.35)
-	underline:SetPoint("BOTTOMLEFT", 0, -2)
-	underline:SetPoint("BOTTOMRIGHT", 0, -2)
-	search.placeholder = text(search, 12, MUTED)
-	search.placeholder:SetPoint("LEFT")
-	search.placeholder:SetText(L.SEARCH)
-	search:SetScript("OnTextChanged", function(self)
-		self.placeholder:SetShown(self:GetText() == "" and not self:HasFocus())
-		UI:Update()
-	end)
-	search:SetScript("OnEditFocusGained", function(self) self.placeholder:Hide() end)
-	search:SetScript("OnEditFocusLost", function(self) self.placeholder:SetShown(self:GetText() == "") end)
-	search:SetScript("OnEscapePressed", function(self)
-		self:SetText("")
-		self:ClearFocus()
-	end)
-	search:SetScript("OnEnterPressed", search.ClearFocus)
-	frame.search = search
+	buildSearch()
 
 	frame.scrollBox = CreateFrame("Frame", nil, frame, "WowScrollBoxList")
-	frame.scrollBox:SetPoint("TOPLEFT", 16, -180)
+	frame.scrollBox:SetPoint("TOPLEFT", 16, -230)
 	frame.scrollBox:SetPoint("BOTTOMRIGHT", -26, 40)
 
 	frame.scrollBar = CreateFrame("EventFrame", nil, frame, "MinimalScrollBar")
@@ -411,34 +660,19 @@ local function build()
 	restorePosition()
 end
 
-local function updateSummary()
-	local earned, total = ns.Data:GetAccountPoints()
-	frame.account.value:SetText(earned .. " / " .. total)
-	frame.account.sub:SetText("")
-	local ratio = total > 0 and math.min(earned / total, 1) or 0
-	frame.fill:SetWidth(math.max(104 * ratio, 0.01))
+----------------------------------------------------------------------
+-- building the list
+----------------------------------------------------------------------
 
-	local spent, free, max = ns.Data:GetCharacterPoints()
-	frame.character.value:SetText((spent or 0) .. " / " .. (max or 0))
-	frame.character.sub:SetText(L.FREE:format(free or 0))
-	if free and free > 0 then
-		frame.character.sub:SetTextColor(PATINA[1], PATINA[2], PATINA[3])
-	else
-		frame.character.sub:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
-	end
-
-	local level, name = ns.Data:GetNextReward()
-	if level then
-		frame.reward.value:SetText(name)
-		frame.reward.sub:SetText(L.AT_POINTS:format(level))
-	else
-		frame.reward.value:SetText(L.ALL_REWARDS)
-		frame.reward.sub:SetText("")
-	end
+local function copy(t)
+	local c = {}
+	for k, v in pairs(t) do c[k] = v end
+	return c
 end
 
--- Turns a flat challenge list into header + rows, biggest open reward first.
-local function grouped(list, searching)
+-- Turns a flat challenge list into header + rows. Order is whatever the
+-- player arranged with the arrows, new groups go below sorted by open points.
+local function grouped(list, withFavorites)
 	local groups, order = {}, {}
 	for _, challenge in ipairs(list) do
 		local g = groups[challenge.group]
@@ -450,19 +684,45 @@ local function grouped(list, searching)
 		g.items[#g.items + 1] = challenge
 		g.points = g.points + challenge.points
 	end
+
+	local rank = {}
+	for i, name in ipairs(ns.db.groupOrder) do rank[name] = i end
 	table.sort(order, function(a, b)
+		local ra, rb = rank[a.name], rank[b.name]
+		if ra and rb then return ra < rb end
+		if ra or rb then return ra ~= nil end
 		if a.points ~= b.points then return a.points > b.points end
 		return a.name < b.name
 	end)
 
 	local rows = {}
-	for _, g in ipairs(order) do
-		-- while searching everything is unfolded, otherwise you'd miss hits
-		local collapsed = not searching and ns.db.collapsed[g.name]
-		rows[#rows + 1] = { kind = "header", name = g.name, count = #g.items, points = g.points, collapsed = collapsed }
-		if not collapsed then
-			for _, item in ipairs(g.items) do rows[#rows + 1] = item end
+	local function add(header, items)
+		rows[#rows + 1] = header
+		if isOpen(header.key) then
+			for _, item in ipairs(items) do rows[#rows + 1] = item end
 		end
+	end
+
+	if withFavorites then
+		local favs, points = {}, 0
+		for _, challenge in ipairs(list) do
+			if ns.db.favorites[challenge.id] then
+				favs[#favs + 1] = copy(challenge)
+				points = points + challenge.points
+			end
+		end
+		if #favs > 0 then
+			add({ kind = "header", key = FAVORITES, name = L.FAVORITES, count = #favs, points = points }, favs)
+		end
+	end
+
+	UI.visibleOrder = {}
+	for i, g in ipairs(order) do
+		UI.visibleOrder[i] = g.name
+		add({
+			kind = "header", key = g.name, name = g.name, count = #g.items, points = g.points,
+			movable = not searching, first = i == 1, last = i == #order,
+		}, g.items)
 	end
 	return rows
 end
@@ -511,7 +771,7 @@ function UI:Update()
 	updateSummary()
 
 	local query = strtrim(frame.search:GetText() or ""):lower()
-	local searching = query ~= ""
+	searching = query ~= ""
 
 	local open, done = {}, {}
 	for _, challenge in ipairs(ns.Data:GetChallenges()) do
@@ -548,8 +808,10 @@ function UI:Update()
 	local rows
 	if currentTab == "chars" then
 		rows = chars
+	elseif currentTab == "open" then
+		rows = grouped(open, true)
 	else
-		rows = grouped(currentTab == "open" and open or done, searching)
+		rows = grouped(done, false)
 	end
 	frame.scrollBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
 

@@ -5,9 +5,10 @@ A small window for the Legacy system in World of Warcraft: Forever.
 Blizzard's Legacy window shows one character at a time and buries the useful
 bits a few clicks deep. LegacyPilot puts the important numbers on one page:
 
-- account points and how far you are from the next reward
+- account points and a reward track with every reward (real item tooltips)
 - points spent / free on the character you're playing
-- open challenges sorted by how many points they give, with progress
+- open challenges by category, foldable and in your own order, with progress
+- favorites pinned at the top
 - all your characters side by side (each one has to log in once)
 - an optional line in guild chat when you finish a challenge
 

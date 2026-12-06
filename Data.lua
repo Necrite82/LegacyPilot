@@ -61,6 +61,39 @@ function Data:GetNextReward()
 	end
 end
 
+-- All rewards on the track, for the milestone icons in the header.
+function Data:GetRewards()
+	local current = C_MajorFactions.GetCurrentRenownLevel(FACTION) or 0
+	local list = {}
+	for _, level in ipairs(C_MajorFactions.GetRenownLevels(FACTION) or {}) do
+		local first = (C_MajorFactions.GetRenownRewardsForLevel(FACTION, level.level) or {})[1]
+		if first then
+			list[#list + 1] = {
+				level = level.level,
+				milestone = level.isMilestone or level.isCapstone,
+				name = rewardName(first) or "?",
+				icon = first.icon,
+				itemID = first.itemID,
+				mountID = first.mountID,
+				spellID = first.spellID,
+				description = first.description,
+				reached = current >= level.level,
+			}
+		end
+	end
+
+	-- if Blizzard ever puts something on every single level, only show the big ones
+	if #list > 6 then
+		local big = {}
+		for _, r in ipairs(list) do
+			if r.milestone then big[#big + 1] = r end
+		end
+		if #big > 0 then list = big end
+	end
+
+	return list, current
+end
+
 local function getProgress(id)
 	local count = GetAchievementNumCriteria(id) or 0
 	if count == 0 then return end
