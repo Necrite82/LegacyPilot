@@ -894,6 +894,17 @@ local function build()
 		UI:Update()
 	end)
 
+	-- quick way into the zone map, opens on the zone you're in
+	local explore = CreateFrame("Button", nil, frame)
+	explore:SetSize(90, 18)
+	explore:SetPoint("BOTTOM", 0, 12)
+	explore.label = text(explore, 11, PATINA)
+	explore.label:SetPoint("CENTER")
+	explore.label:SetText(L.EXPLORE)
+	explore:SetScript("OnEnter", function(self) self.label:SetTextColor(TEXT[1], TEXT[2], TEXT[3]) end)
+	explore:SetScript("OnLeave", function(self) self.label:SetTextColor(PATINA[1], PATINA[2], PATINA[3]) end)
+	explore:SetScript("OnClick", function() ns.MapView:OpenHere() end)
+
 	local version = text(frame, 10, MUTED)
 	version:SetPoint("BOTTOMRIGHT", -28, 14)
 	local getMeta = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata

@@ -231,8 +231,29 @@ local function build()
 	mark:SetSize(8, 8)
 	mark:SetRotation(math.rad(45))
 	mark:SetPoint("TOPLEFT", 18, -18)
-	frame.title = fs(frame, 17, BRASS, TITLE_FONT)
-	frame.title:SetPoint("LEFT", mark, "RIGHT", 9, -1)
+	-- the zone name doubles as a picker: click it to switch to another zone
+	local zoneButton = CreateFrame("Button", nil, frame)
+	zoneButton:SetPoint("LEFT", mark, "RIGHT", 6, -1)
+	zoneButton:SetHeight(22)
+	frame.title = fs(zoneButton, 17, BRASS, TITLE_FONT)
+	frame.title:SetPoint("LEFT", 3, 0)
+	frame.zoneArrow = zoneButton:CreateTexture(nil, "OVERLAY")
+	frame.zoneArrow:SetAtlas("minimal-scrollbar-arrow-bottom")
+	frame.zoneArrow:SetSize(11, 11)
+	frame.zoneArrow:SetPoint("LEFT", frame.title, "RIGHT", 7, 0)
+	frame.zoneArrow:SetVertexColor(BRASS[1], BRASS[2], BRASS[3])
+	zoneButton:SetScript("OnEnter", function()
+		frame.title:SetTextColor(TEXT[1], TEXT[2], TEXT[3])
+		GameTooltip:SetOwner(zoneButton, "ANCHOR_BOTTOM")
+		GameTooltip:AddLine(L.MAP_ZONE_HINT, MUTED[1], MUTED[2], MUTED[3])
+		GameTooltip:Show()
+	end)
+	zoneButton:SetScript("OnLeave", function()
+		frame.title:SetTextColor(BRASS[1], BRASS[2], BRASS[3])
+		GameTooltip:Hide()
+	end)
+	zoneButton:SetScript("OnClick", function(self) MapView:ZoneMenu(self) end)
+	frame.zoneButton = zoneButton
 	frame.sub = fs(frame, 11, MUTED)
 	frame.sub:SetPoint("TOPLEFT", 35, -32)
 	frame.sub:SetPoint("RIGHT", -40, 0)
@@ -319,6 +340,7 @@ function MapView:Open(map, steps, selected, title)
 
 	local info = C_Map.GetMapInfo(map)
 	frame.title:SetText(info and info.name or "")
+	frame.zoneButton:SetWidth(frame.title:GetStringWidth() + 26)
 	frame.sub:SetText(title or "")
 
 	drawTiles(map, layer)
@@ -335,4 +357,69 @@ function MapView:Open(map, steps, selected, title)
 	updatePlayer()
 	frame:Show()
 	frame:Raise()
+end
+
+----------------------------------------------------------------------
+-- zones
+----------------------------------------------------------------------
+
+local function sortedZones(zones)
+	local list = {}
+	for _, zone in pairs(zones) do list[#list + 1] = zone end
+	-- zones with something left to explore first, then alphabetical
+	table.sort(list, function(a, b)
+		if (a.open > 0) ~= (b.open > 0) then return a.open > 0 end
+		return a.name < b.name
+	end)
+	return list
+end
+
+function MapView:OpenZone(map, zones)
+	zones = zones or ns.Explore:ZoneIndex()
+	local zone = zones[map]
+	state.zones = zones
+	if zone then
+		self:Open(map, zone.steps, nil, zone.title)
+	else
+		self:Open(map, {}, nil, "")
+	end
+end
+
+-- open on the zone you're in; if that one has nothing to explore, the first
+-- zone that still has open steps
+function MapView:OpenHere()
+	local zones = ns.Explore:ZoneIndex()
+	local map = ns.Explore:CurrentZone()
+	if not map or not zones[map] then
+		local first = sortedZones(zones)[1]
+		map = first and first.map or map
+	end
+	if not map then
+		ns.Print(L.MAP_NO_ZONE)
+		return
+	end
+	self:OpenZone(map, zones)
+end
+
+function MapView:ZoneMenu(owner)
+	if not MenuUtil then return end
+	state.zones = ns.Explore:ZoneIndex()
+	local here = ns.Explore:CurrentZone()
+
+	MenuUtil.CreateContextMenu(owner, function(_, root)
+		root:CreateTitle(L.MAP_ZONES)
+		for _, zone in ipairs(sortedZones(state.zones)) do
+			local label = zone.name
+			if zone.open > 0 then
+				label = label .. "  |cff6fb3a2" .. L.MAP_OPEN_COUNT:format(zone.open) .. "|r"
+			else
+				label = label .. "  |cff86837e" .. L.MAP_DONE_SHORT .. "|r"
+			end
+			if zone.map == here then label = label .. "  |cffb8975a" .. L.MAP_HERE .. "|r" end
+			root:CreateRadio(label,
+				function(map) return map == state.map end,
+				function(map) MapView:OpenZone(map, state.zones) end,
+				zone.map)
+		end
+	end)
 end

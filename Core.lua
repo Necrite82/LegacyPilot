@@ -115,6 +115,8 @@ SlashCmdList.LEGACYPILOT = function(msg)
 	msg = strtrim(msg or ""):lower()
 	if msg == "" then
 		ns.UI:Toggle()
+	elseif msg == "map" then
+		ns.MapView:OpenHere()
 	elseif msg == "toast" then
 		ns.db.toast = not ns.db.toast
 		ns.Print(L.TOAST_OPTION .. ": " .. (ns.db.toast and L.ON or L.OFF))

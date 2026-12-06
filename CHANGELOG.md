@@ -1,3 +1,9 @@
+# 0.8.0
+
+- "Explore" at the bottom of the window (or `/lp map`) opens the map on the zone you're in
+- click the zone name in the map window to switch to any other zone, with how many steps are still open
+- zones with something left to explore come first, the one you're in is marked
+
 # 0.7.1
 
 - fix: map window could get stuck half built (`MapView.lua:135: attempt to index field 'stepName'`)

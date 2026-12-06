@@ -132,6 +132,57 @@ function Explore:ZoneFor(challengeName, description)
 	end
 end
 
+-- Every exploration step of every challenge, grouped by the zone it's in.
+-- zones[map] = { name, title (challenge), open, steps = { {name, done, map, x, y}, ... } }
+function Explore:ZoneIndex()
+	local zones = {}
+	for _, category in ipairs(GetCategoryList() or {}) do
+		for i = 1, (GetCategoryNumAchievements(category)) or 0 do
+			local id, challenge = GetAchievementInfo(category, i)
+			for c = 1, id and GetAchievementNumCriteria(id) or 0 do
+				local label, criteriaType, completed, _, _, _, _, assetID = GetAchievementCriteriaInfo(id, c)
+				if criteriaType == 43 and label and label ~= "" then
+					local map, x, y = self:Spot(assetID, label)
+					if map then
+						local zone = zones[map]
+						if not zone then
+							local info = C_Map.GetMapInfo(map)
+							zone = { map = map, name = info and info.name or ("#" .. map), title = challenge, open = 0, steps = {} }
+							zones[map] = zone
+						end
+						-- the same area can be part of more than one challenge, list it once
+						zone.seen = zone.seen or {}
+						local key = norm(label)
+						local known = zone.seen[key]
+						if not known then
+							known = { name = label, done = completed, map = map, x = x, y = y, title = challenge }
+							zone.seen[key] = known
+							zone.steps[#zone.steps + 1] = known
+							if not completed then zone.open = zone.open + 1 end
+						elseif completed and not known.done then
+							known.done = true
+							zone.open = zone.open - 1
+						end
+					end
+				end
+			end
+		end
+	end
+	return zones
+end
+
+-- the zone you're standing in (walks up from sub maps like caves or cities)
+function Explore:CurrentZone()
+	local map = C_Map.GetBestMapForUnit("player")
+	while map do
+		local info = C_Map.GetMapInfo(map)
+		if not info then return end
+		if info.mapType == Enum.UIMapType.Zone then return map end
+		if not info.parentMapID or info.parentMapID == 0 then return end
+		map = info.parentMapID
+	end
+end
+
 function Explore:SetWaypoint(map, x, y, title)
 	if TomTom and TomTom.AddWaypoint then
 		TomTom:AddWaypoint(map, x, y, { title = title, from = "LegacyPilot" })
