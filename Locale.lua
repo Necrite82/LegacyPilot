@@ -21,7 +21,10 @@ local L = {
 	ON             = "on",
 	OFF            = "off",
 	ANNOUNCE_MSG   = "[LegacyPilot] %s done (+%d) - now %d/%d Legacy points",
-	HELP           = "/lp - toggle window, /lp announce - guild message on/off",
+	HELP           = "/lp - toggle window, /lp announce - guild message on/off, /lp minimap - minimap button on/off",
+	MINIMAP_HINT   = "Left-click: open
+Right-click: guild message on/off
+Drag: move",
 	DATE           = "%Y-%m-%d",
 }
 
@@ -46,7 +49,10 @@ if GetLocale() == "deDE" then
 	L.ON           = "an"
 	L.OFF          = "aus"
 	L.ANNOUNCE_MSG = "[LegacyPilot] %s geschafft (+%d) - jetzt %d/%d Legacy-Punkte"
-	L.HELP         = "/lp - Fenster an/aus, /lp announce - Gildenmeldung an/aus"
+	L.HELP         = "/lp - Fenster an/aus, /lp announce - Gildenmeldung an/aus, /lp minimap - Minimap-Button an/aus"
+	L.MINIMAP_HINT = "Linksklick: öffnen
+Rechtsklick: Gildenmeldung an/aus
+Ziehen: verschieben"
 	L.DATE         = "%d.%m.%Y"
 end
 

@@ -11,11 +11,12 @@ bits a few clicks deep. LegacyPilot puts the important numbers on one page:
 - all your characters side by side (each one has to log in once)
 - an optional line in guild chat when you finish a challenge
 
-Type `/lp` to open it, `/lp announce` to switch the guild message off.
+Click the book on the minimap or type `/lp`. `/lp announce` switches the guild
+message off, `/lp minimap` hides the button.
 
 ## Install
 
-Grab `LegacyPilot-x.y.z.zip` from the [Releases](https://github.com/Necrite82/LegacyPilot/releases)
+Grab `LegacyPilot.zip` from the [Releases](https://github.com/Necrite82/LegacyPilot/releases)
 page and unpack it into `World of Warcraft\_forever_\Interface\AddOns\`.
 
 Don't use the green "Code > Download ZIP" button - that folder is called

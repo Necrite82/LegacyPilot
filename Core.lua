@@ -48,6 +48,7 @@ events:SetScript("OnEvent", function(_, event, ...)
 		listen("TRAIT_CONFIG_UPDATED")
 		listen("MAJOR_FACTION_RENOWN_LEVEL_CHANGED")
 		listen("PLAYER_LEVEL_UP")
+		ns:SetupMinimapButton()
 		-- give the server a moment, trait data is sometimes empty right at login
 		C_Timer.After(3, function() ns:Refresh() end)
 
@@ -70,6 +71,8 @@ SlashCmdList.LEGACYPILOT = function(msg)
 	msg = strtrim(msg or ""):lower()
 	if msg == "" then
 		ns.UI:Toggle()
+	elseif msg == "minimap" then
+		ns:ToggleMinimapButton()
 	elseif msg == "announce" then
 		ns.db.announce = not ns.db.announce
 		ns.Print(L.ANNOUNCE .. ": " .. (ns.db.announce and L.ON or L.OFF))

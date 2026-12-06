@@ -1,0 +1,90 @@
+local _, ns = ...
+local L = ns.L
+
+-- Plain minimap button, no LibDBIcon. Drag it around the edge, the angle is saved.
+local button
+
+local function place()
+	local angle = math.rad(ns.db.minimap.angle or 200)
+	local radius = Minimap:GetWidth() / 2 + 5
+	button:ClearAllPoints()
+	button:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)
+end
+
+local function followCursor()
+	local mx, my = Minimap:GetCenter()
+	local cx, cy = GetCursorPosition()
+	local scale = Minimap:GetEffectiveScale()
+	ns.db.minimap.angle = math.deg(math.atan2(cy / scale - my, cx / scale - mx))
+	place()
+end
+
+local function showTooltip(self)
+	GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+	GameTooltip:AddLine("LegacyPilot", 0.722, 0.592, 0.353)
+	if ns.Data:IsUnlocked() then
+		local earned, total = ns.Data:GetAccountPoints()
+		GameTooltip:AddDoubleLine(L.ACCOUNT, earned .. " / " .. total, 0.85, 0.83, 0.79, 0.85, 0.83, 0.79)
+		local level, name = ns.Data:GetNextReward()
+		if level then
+			GameTooltip:AddDoubleLine(L.NEXT_REWARD, name .. " (" .. level .. ")", 0.85, 0.83, 0.79, 0.435, 0.702, 0.635)
+		end
+	end
+	GameTooltip:AddLine(" ")
+	GameTooltip:AddLine(L.MINIMAP_HINT, 0.525, 0.514, 0.494)
+	GameTooltip:Show()
+end
+
+function ns:SetupMinimapButton()
+	ns.db.minimap = ns.db.minimap or {}
+	if button then return end
+
+	button = CreateFrame("Button", "LegacyPilotMinimapButton", Minimap)
+	button:SetSize(31, 31)
+	button:SetFrameStrata("MEDIUM")
+	button:SetFrameLevel(8)
+	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	button:RegisterForDrag("LeftButton")
+	button:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+
+	local bg = button:CreateTexture(nil, "BACKGROUND")
+	bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+	bg:SetSize(20, 20)
+	bg:SetPoint("TOPLEFT", 7, -5)
+
+	local icon = button:CreateTexture(nil, "ARTWORK")
+	icon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
+	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	icon:SetSize(17, 17)
+	icon:SetPoint("TOPLEFT", 7, -6)
+
+	local border = button:CreateTexture(nil, "OVERLAY")
+	border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+	border:SetSize(53, 53)
+	border:SetPoint("TOPLEFT")
+
+	button:SetScript("OnClick", function(_, mouse)
+		if mouse == "RightButton" then
+			SlashCmdList.LEGACYPILOT("announce")
+		else
+			ns.UI:Toggle()
+		end
+	end)
+	button:SetScript("OnDragStart", function(self)
+		GameTooltip:Hide()
+		self:SetScript("OnUpdate", followCursor)
+	end)
+	button:SetScript("OnDragStop", function(self)
+		self:SetScript("OnUpdate", nil)
+	end)
+	button:SetScript("OnEnter", showTooltip)
+	button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+	place()
+	button:SetShown(not ns.db.minimap.hide)
+end
+
+function ns:ToggleMinimapButton()
+	ns.db.minimap.hide = not ns.db.minimap.hide
+	button:SetShown(not ns.db.minimap.hide)
+end
