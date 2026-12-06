@@ -1,3 +1,10 @@
+# 0.7.0
+
+- clicking a step opens a small zone map in the LegacyPilot look: explored parts drawn, unexplored left blank, a marker on every open step
+- the waypoint is only set when you press "Set waypoint" in the map window
+- your own position shows on the map as a small diamond in your class colour
+- the challenge tooltip no longer repeats the steps, they're in the list now
+
 # 0.6.0
 
 - waypoints for every exploration step, also for areas none of your characters has seen yet

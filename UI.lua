@@ -315,21 +315,6 @@ local function showTooltip(row)
 		GameTooltip:AddLine(L.ELSEWHERE, BRASS[1], BRASS[2], BRASS[3])
 	end
 
-	-- the individual steps, so you see what's actually missing
-	local steps = GetAchievementNumCriteria(data.id) or 0
-	if steps > 1 then
-		GameTooltip:AddLine(" ")
-		for i = 1, math.min(steps, 12) do
-			local label, _, completed, have, need = GetAchievementCriteriaInfo(data.id, i)
-			if label and label ~= "" then
-				if need and need > 1 then
-					label = label .. "  " .. (have or 0) .. "/" .. need
-				end
-				local c = completed and MUTED or TEXT
-				GameTooltip:AddLine((completed and "|cffb8975a+|r " or "-  ") .. label, c[1], c[2], c[3])
-			end
-		end
-	end
 	GameTooltip:AddLine(" ")
 	GameTooltip:AddLine(L.CLICK_HINT, MUTED[1], MUTED[2], MUTED[3])
 	GameTooltip:Show()
@@ -347,7 +332,7 @@ local function onRowClick(row)
 		return
 	end
 	if data.kind == "step" then
-		if data.map then ns.Explore:SetWaypoint(data.map, data.x, data.y, data.name) end
+		if data.map then ns.MapView:Open(data.map, data.steps, data, data.title) end
 		return
 	end
 	if data.kind ~= "challenge" and data.kind ~= "next" then return end
@@ -420,7 +405,10 @@ local function createRow(row)
 		b:SetScript("OnClick", onClick)
 		return b
 	end
-	row.mapLink = link(function(self) ns.Explore:OpenMap(self:GetParent().data.map) end)
+	row.mapLink = link(function(self)
+		local d = self:GetParent().data
+		ns.MapView:Open(d.map, d.steps, nil, d.title)
+	end)
 	row.mapLink:SetPoint("LEFT", 42, 0)
 	row.legacyLink = link(function(self)
 		if ShowLegacyChallenge then ShowLegacyChallenge(self:GetParent().data.id) end
@@ -950,6 +938,7 @@ local function addDetails(rows, challenge)
 	detailsShown = true
 
 	local firstMap
+	local steps = {}
 	for i = 1, GetAchievementNumCriteria(challenge.id) or 0 do
 		local label, criteriaType, completed, have, need, _, _, assetID = GetAchievementCriteriaInfo(challenge.id, i)
 		if label and label ~= "" then
@@ -959,11 +948,13 @@ local function addDetails(rows, challenge)
 				map, x, y = ns.Explore:Spot(criteriaType == 43 and assetID or nil, label)
 			end
 			firstMap = firstMap or map
-			rows[#rows + 1] = { kind = "step", name = label, done = completed, have = have, need = need, map = map, x = x, y = y }
+			local step = { kind = "step", name = label, done = completed, have = have, need = need, map = map, x = x, y = y, steps = steps, title = challenge.name }
+			steps[#steps + 1] = step
+			rows[#rows + 1] = step
 		end
 	end
 	rows[#rows + 1] = {
-		kind = "actions", id = challenge.id,
+		kind = "actions", id = challenge.id, steps = steps, title = challenge.name,
 		map = firstMap or ns.Explore:ZoneFor(challenge.name, challenge.description),
 	}
 end
