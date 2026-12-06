@@ -1,3 +1,10 @@
+# 0.6.0
+
+- waypoints for every exploration step, also for areas none of your characters has seen yet
+- positions come from the Forever game data (the map pieces an area uncovers), 547 of 551 steps covered
+- learning while you travel stays as a fallback
+- `tools/build_explore_data.py` rebuilds the data after a patch
+
 # 0.5.0
 
 - click a challenge to fold out its steps: green tick = done, red cross = still open

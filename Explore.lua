@@ -82,6 +82,35 @@ function Explore:Find(name)
 	end
 end
 
+-- area names in the client's language -> spot from the shipped game data
+local areaIndex
+local function areaByName(name)
+	local data = ns.ExploreData
+	if not data or not C_Map.GetAreaInfo then return end
+	if not areaIndex then
+		areaIndex = {}
+		for areaID, spot in pairs(data.areas) do
+			local areaName = C_Map.GetAreaInfo(areaID)
+			if areaName and areaName ~= "" then
+				areaIndex[norm(areaName)] = areaIndex[norm(areaName)] or spot
+			end
+		end
+	end
+	return areaIndex[norm(name)]
+end
+
+-- Best known spot for a challenge step:
+-- 1. the map piece the step uncovers (exact, from the game data)
+-- 2. an area with the same name (game data again, works for any language)
+-- 3. what we learned ourselves while walking around
+function Explore:Spot(assetID, name)
+	local data = ns.ExploreData
+	local spot = data and assetID and data.overlays[assetID]
+	spot = spot or areaByName(name)
+	if spot then return spot[1], spot[2], spot[3] end
+	return self:Find(name)
+end
+
 -- the zone a challenge is about, by looking for a zone name in its title
 local zoneCache
 local function zones()

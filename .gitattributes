@@ -2,3 +2,4 @@
 .gitattributes export-ignore
 .pkgmeta export-ignore
 .github export-ignore
+tools export-ignore

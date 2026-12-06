@@ -951,19 +951,20 @@ local function addDetails(rows, challenge)
 
 	local firstMap
 	for i = 1, GetAchievementNumCriteria(challenge.id) or 0 do
-		local label, _, completed, have, need = GetAchievementCriteriaInfo(challenge.id, i)
+		local label, criteriaType, completed, have, need, _, _, assetID = GetAchievementCriteriaInfo(challenge.id, i)
 		if label and label ~= "" then
 			local map, x, y
 			if not completed then
-				map, x, y = ns.Explore:Find(label)
-				firstMap = firstMap or map
+				-- 43 = explore area, its asset is the map piece that gets uncovered
+				map, x, y = ns.Explore:Spot(criteriaType == 43 and assetID or nil, label)
 			end
+			firstMap = firstMap or map
 			rows[#rows + 1] = { kind = "step", name = label, done = completed, have = have, need = need, map = map, x = x, y = y }
 		end
 	end
 	rows[#rows + 1] = {
 		kind = "actions", id = challenge.id,
-		map = ns.Explore:ZoneFor(challenge.name, challenge.description) or firstMap,
+		map = firstMap or ns.Explore:ZoneFor(challenge.name, challenge.description),
 	}
 end
 

@@ -3,3 +3,4 @@ package-as: LegacyPilot
 ignore:
   - README.md
   - CHANGELOG.md
+  - tools
