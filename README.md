@@ -15,7 +15,11 @@ Type `/lp` to open it, `/lp announce` to switch the guild message off.
 
 ## Install
 
-Copy the `LegacyPilot` folder into `World of Warcraft\_forever_\Interface\AddOns\`.
+Grab `LegacyPilot-x.y.z.zip` from the [Releases](https://github.com/Necrite82/LegacyPilot/releases)
+page and unpack it into `World of Warcraft\_forever_\Interface\AddOns\`.
+
+Don't use the green "Code > Download ZIP" button - that folder is called
+`LegacyPilot-main` and WoW won't load it unless you rename it to `LegacyPilot`.
 
 ## Notes
 
