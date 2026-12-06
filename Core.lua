@@ -55,6 +55,7 @@ events:SetScript("OnEvent", function(_, event, ...)
 		db.favorites = db.favorites or {}
 		db.learnedWeeklies = db.learnedWeeklies or {}
 		db.guild = db.guild or {}
+		db.places = db.places or {}
 		if db.toast == nil then db.toast = true end
 		db.collapsed = nil -- 0.1.3/0.1.4, replaced by db.expanded
 		if db.announce == nil then db.announce = true end
@@ -74,6 +75,10 @@ events:SetScript("OnEvent", function(_, event, ...)
 		listen("UPDATE_INSTANCE_INFO")
 		listen("UPDATE_FACTION")
 		listen("CHAT_MSG_ADDON")
+		listen("ZONE_CHANGED")
+		listen("ZONE_CHANGED_INDOORS")
+		listen("ZONE_CHANGED_NEW_AREA")
+		ns.Explore:OnZoneChanged()
 		ns.Guild:Init()
 		RequestRaidInfo()
 		ns:SetupMinimapButton()
@@ -83,6 +88,9 @@ events:SetScript("OnEvent", function(_, event, ...)
 	elseif event == "QUEST_TURNED_IN" then
 		ns.Week:OnQuestTurnedIn(...)
 		ns:QueueRefresh()
+
+	elseif event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" or event == "ZONE_CHANGED_NEW_AREA" then
+		ns.Explore:OnZoneChanged()
 
 	elseif event == "CHAT_MSG_ADDON" then
 		ns.Guild:OnMessage(...)

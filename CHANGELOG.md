@@ -1,3 +1,10 @@
+# 0.5.0
+
+- click a challenge to fold out its steps: green tick = done, red cross = still open
+- exploration steps get a waypoint (Blizzard waypoint, or TomTom if you have it)
+- LegacyPilot learns where every area is while you travel, account-wide, so your main's trips become waypoints for your alts
+- "Open map" jumps to the zone, the fog shows what's left; "Open in the Legacy window" is there too
+
 # 0.4.0
 
 - a small card drops in when you finish a challenge: points, and how far to the next reward (`/lp toast` to turn it off, `/lp test` to see it)

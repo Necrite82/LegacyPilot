@@ -287,8 +287,23 @@ end
 -- list rows
 ----------------------------------------------------------------------
 
+local function stepTooltip(row)
+	local data = row.data
+	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+	GameTooltip:AddLine(data.name, TEXT[1], TEXT[2], TEXT[3])
+	if data.done then
+		GameTooltip:AddLine(L.STEP_DONE, MUTED[1], MUTED[2], MUTED[3])
+	elseif data.map then
+		GameTooltip:AddLine(L.STEP_WAYPOINT, PATINA[1], PATINA[2], PATINA[3])
+	else
+		GameTooltip:AddLine(L.STEP_UNKNOWN, MUTED[1], MUTED[2], MUTED[3], true)
+	end
+	GameTooltip:Show()
+end
+
 local function showTooltip(row)
 	local data = row.data
+	if data and data.kind == "step" then return stepTooltip(row) end
 	if not data or (data.kind ~= "challenge" and data.kind ~= "next") then return end
 
 	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
@@ -331,14 +346,19 @@ local function onRowClick(row)
 		end
 		return
 	end
+	if data.kind == "step" then
+		if data.map then ns.Explore:SetWaypoint(data.map, data.x, data.y, data.name) end
+		return
+	end
 	if data.kind ~= "challenge" and data.kind ~= "next" then return end
 
 	if IsModifiedClick("CHATLINK") then
 		local insertLink = ChatEdit_InsertLink or (ChatFrameUtil and ChatFrameUtil.InsertLink)
 		local link = GetAchievementLink(data.id)
 		if insertLink and link then insertLink(link) end
-	elseif ShowLegacyChallenge then
-		ShowLegacyChallenge(data.id)
+	else
+		UI.openChallenge = UI.openChallenge ~= data.id and data.id or nil
+		UI:Update()
 	end
 end
 
@@ -379,6 +399,32 @@ local function createRow(row)
 	row.tag = text(row, 9.5, PATINA)
 	row.tag:SetPoint("TOPLEFT", 22, -7)
 	row.tag:SetText(L.NEXT_STEP:upper())
+
+	-- step rows: green tick / red cross and a waypoint pin
+	row.check = row:CreateTexture(nil, "OVERLAY")
+	row.check:SetSize(14, 14)
+	row.check:SetPoint("LEFT", 24, 0)
+	row.pin = row:CreateTexture(nil, "OVERLAY")
+	row.pin:SetSize(14, 16)
+	row.pin:SetPoint("RIGHT", -12, 0)
+	row.pin:SetAtlas("Waypoint-MapPin-Untracked")
+
+	-- action row: two text links
+	local function link(onClick)
+		local b = CreateFrame("Button", nil, row)
+		b:SetHeight(18)
+		b.label = text(b, 11, PATINA)
+		b.label:SetPoint("LEFT")
+		b:SetScript("OnEnter", function(self) self.label:SetTextColor(TEXT[1], TEXT[2], TEXT[3]) end)
+		b:SetScript("OnLeave", function(self) self.label:SetTextColor(PATINA[1], PATINA[2], PATINA[3]) end)
+		b:SetScript("OnClick", onClick)
+		return b
+	end
+	row.mapLink = link(function(self) ns.Explore:OpenMap(self:GetParent().data.map) end)
+	row.mapLink:SetPoint("LEFT", 42, 0)
+	row.legacyLink = link(function(self)
+		if ShowLegacyChallenge then ShowLegacyChallenge(self:GetParent().data.id) end
+	end)
 
 	row.sep = line(row, 0.12)
 	row.sep:SetPoint("BOTTOMLEFT", 4, 0)
@@ -503,7 +549,54 @@ local function initRow(row, data)
 	row.down:Hide()
 	row.accent:Hide()
 	row.tag:Hide()
+	row.check:Hide()
+	row.pin:Hide()
+	row.mapLink:Hide()
+	row.legacyLink:Hide()
+	row.mark:Show()
+	row.right:Show()
 	row.hl:SetColorTexture(1, 1, 1, 0.04)
+
+	if data.kind == "step" then
+		row.mark:Hide()
+		row.sub:Hide()
+		row.sep:SetAlpha(0)
+		row.check:Show()
+		row.check:SetTexture(data.done and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-NotReady")
+		row.title:SetFont(BODY_FONT, 12, "")
+		row.title:ClearAllPoints()
+		row.title:SetPoint("LEFT", 44, 0)
+		row.title:SetPoint("RIGHT", -34, 0)
+		local label = data.name
+		if data.need and data.need > 1 then label = label .. "  " .. (data.have or 0) .. "/" .. data.need end
+		row.title:SetText(label)
+		local c = data.done and MUTED or TEXT
+		row.title:SetTextColor(c[1], c[2], c[3])
+		row.right:Hide()
+		row.pin:SetShown(not data.done and data.map ~= nil)
+		return
+	end
+
+	if data.kind == "actions" then
+		row.mark:Hide()
+		row.sub:Hide()
+		row.right:Hide()
+		row.title:SetText("")
+		row.sep:SetAlpha(0.12)
+		row.mapLink.label:SetText(L.OPEN_MAP)
+		row.mapLink:SetWidth(row.mapLink.label:GetStringWidth() + 4)
+		row.mapLink:SetShown(data.map ~= nil)
+		row.legacyLink.label:SetText(L.OPEN_LEGACY)
+		row.legacyLink:SetWidth(row.legacyLink.label:GetStringWidth() + 4)
+		row.legacyLink:ClearAllPoints()
+		if data.map then
+			row.legacyLink:SetPoint("LEFT", row.mapLink, "RIGHT", 18, 0)
+		else
+			row.legacyLink:SetPoint("LEFT", 42, 0)
+		end
+		row.legacyLink:Show()
+		return
+	end
 
 	if header then
 		initHeader(row, data)
@@ -792,6 +885,8 @@ local function build()
 	view:SetElementExtentCalculator(function(_, data)
 		if data.kind == "header" then return HEADER_HEIGHT end
 		if data.kind == "next" then return 60 end
+		if data.kind == "step" then return 22 end
+		if data.kind == "actions" then return 28 end
 		return ROW_HEIGHT
 	end)
 	view:SetElementInitializer("Button", initRow)
@@ -848,6 +943,30 @@ local function copy(t)
 	return c
 end
 
+-- Steps of the challenge you clicked, plus links to the map and Blizzard's window.
+local detailsShown
+local function addDetails(rows, challenge)
+	if challenge.id ~= UI.openChallenge or detailsShown then return end
+	detailsShown = true
+
+	local firstMap
+	for i = 1, GetAchievementNumCriteria(challenge.id) or 0 do
+		local label, _, completed, have, need = GetAchievementCriteriaInfo(challenge.id, i)
+		if label and label ~= "" then
+			local map, x, y
+			if not completed then
+				map, x, y = ns.Explore:Find(label)
+				firstMap = firstMap or map
+			end
+			rows[#rows + 1] = { kind = "step", name = label, done = completed, have = have, need = need, map = map, x = x, y = y }
+		end
+	end
+	rows[#rows + 1] = {
+		kind = "actions", id = challenge.id,
+		map = ns.Explore:ZoneFor(challenge.name, challenge.description) or firstMap,
+	}
+end
+
 -- Turns a flat challenge list into header + rows. Order is whatever the
 -- player arranged with the arrows, new groups go below sorted by open points.
 local function grouped(list, withFavorites)
@@ -877,7 +996,10 @@ local function grouped(list, withFavorites)
 	local function add(header, items)
 		rows[#rows + 1] = header
 		if isOpen(header.key) then
-			for _, item in ipairs(items) do rows[#rows + 1] = item end
+			for _, item in ipairs(items) do
+				rows[#rows + 1] = item
+				addDetails(rows, item)
+			end
 		end
 	end
 
@@ -1130,15 +1252,22 @@ function UI:Update()
 		tab:SetWidth(tab.label:GetStringWidth())
 	end
 
+	detailsShown = false
 	local rows
 	if currentTab == "chars" then
 		rows = peopleRows(chars, searching and query or nil)
 	elseif currentTab == "week" then
 		rows = week
 	elseif currentTab == "open" then
-		rows = grouped(open, true)
+		-- card first, so its details show under the card and not further down
+		local top = {}
 		local card = not searching and nextStep(open)
-		if card then table.insert(rows, 1, card) end
+		if card then
+			top[1] = card
+			addDetails(top, card)
+		end
+		rows = grouped(open, true)
+		for i = #top, 1, -1 do table.insert(rows, 1, top[i]) end
 	else
 		rows = grouped(done, false)
 	end

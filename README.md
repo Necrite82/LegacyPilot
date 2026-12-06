@@ -9,6 +9,7 @@ bits a few clicks deep. LegacyPilot puts the important numbers on one page:
 - points spent / free on the character you're playing
 - open challenges by category, foldable and in your own order, with progress
 - favorites pinned at the top
+- steps of every challenge with ticks and crosses, waypoints for exploration
 - all your characters side by side (each one has to log in once)
 - a weekly plan: reset timer, PvP rank cap, level 60 weeklies, raid IDs, per alt
 - an optional line in guild chat when you finish a challenge
