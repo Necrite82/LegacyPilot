@@ -80,7 +80,7 @@ end
 local function isOpen(key)
 	if searching then return true end
 	local value = ns.db.expanded[key]
-	if value == nil then return key == FAVORITES end
+	if value == nil then return key == FAVORITES or key:sub(1, 5) == "week:" end
 	return value
 end
 
@@ -401,12 +401,13 @@ local function initHeader(row, data)
 	row.title:ClearAllPoints()
 	row.title:SetPoint("LEFT", 22, -2)
 	row.title:SetPoint("RIGHT", -80, 0)
-	row.title:SetText((open and "-  " or "+  ") .. data.name:upper() .. "   |cff86837e" .. data.count .. "|r")
+	local count = data.count and ("   |cff86837e" .. data.count .. "|r") or ""
+	row.title:SetText((open and "-  " or "+  ") .. data.name:upper() .. count)
 	local c = data.key == FAVORITES and PATINA or BRASS
 	row.title:SetTextColor(c[1], c[2], c[3])
 
 	row.right:SetFont(BODY_FONT, 11, "")
-	row.right:SetText(data.points > 0 and ("+" .. data.points) or "")
+	row.right:SetText(data.rightText or ((data.points or 0) > 0 and ("+" .. data.points) or ""))
 	row.right:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
 	paint(row.mark, c, open and 1 or 0.4)
 
@@ -445,6 +446,17 @@ local function initChallenge(row, data)
 	row.star.restAlpha = fav and 1 or 0.25
 	row.star:SetAlpha(row.star.restAlpha)
 	row.star:Show()
+end
+
+local function initTask(row, data)
+	row.title:SetText(data.name)
+	local c = data.color or (data.done and MUTED or TEXT)
+	row.title:SetTextColor(c[1], c[2], c[3])
+	row.sub:SetText(data.sub or "")
+	row.right:SetText(data.right or "")
+	local r = data.done and MUTED or PATINA
+	row.right:SetTextColor(r[1], r[2], r[3])
+	paint(row.mark, data.markColor or (data.done and BRASS or PATINA), data.dim and 0.4 or 1)
 end
 
 local function initChar(row, data)
@@ -489,6 +501,8 @@ local function initRow(row, data)
 
 	if data.kind == "challenge" then
 		initChallenge(row, data)
+	elseif data.kind == "task" then
+		initTask(row, data)
 	else
 		initChar(row, data)
 	end
@@ -501,7 +515,7 @@ end
 local function buildTabs()
 	frame.tabs = {}
 	local prev
-	for _, key in ipairs({ "open", "done", "chars" }) do
+	for _, key in ipairs({ "open", "done", "week", "chars" }) do
 		local tab = CreateFrame("Button", nil, frame)
 		tab:SetHeight(20)
 		tab.label = text(tab, 13, MUTED)
@@ -516,7 +530,7 @@ local function buildTabs()
 		end)
 
 		if prev then
-			tab:SetPoint("LEFT", prev, "RIGHT", 22, 0)
+			tab:SetPoint("LEFT", prev, "RIGHT", 16, 0)
 		else
 			tab:SetPoint("TOPLEFT", 22, -196)
 		end
@@ -527,7 +541,7 @@ end
 
 local function buildSearch()
 	local search = CreateFrame("EditBox", nil, frame)
-	search:SetSize(110, 20)
+	search:SetSize(100, 20)
 	search:SetPoint("TOPRIGHT", -22, -194)
 	search:SetAutoFocus(false)
 	search:SetFont(BODY_FONT, 12, "")
@@ -862,6 +876,99 @@ local function charRows()
 	return rows
 end
 
+local function duration(seconds)
+	seconds = math.max(seconds or 0, 0)
+	local days, hours = math.floor(seconds / 86400), math.floor(seconds % 86400 / 3600)
+	if days > 0 then return L.DAYS_HOURS:format(days, hours) end
+	return L.HOURS_MINUTES:format(hours, math.floor(seconds % 3600 / 60))
+end
+
+local function number(n)
+	return BreakUpLargeNumbers and BreakUpLargeNumbers(n) or tostring(n)
+end
+
+-- Week tab: this character's weekly stuff, its raid IDs, then the alts.
+local function weekRows()
+	local Week = ns.Week
+	local rows, tasks, openCount = {}, {}, 0
+
+	local function task(t)
+		t.kind = "task"
+		if not t.done and not t.dim then openCount = openCount + 1 end
+		tasks[#tasks + 1] = t
+	end
+
+	local pvp = Week:GetPvP()
+	if pvp and pvp.left then
+		task({
+			name = L.PVP_RANK:format(pvp.rank),
+			sub = pvp.left > 0 and L.PVP_LEFT or L.PVP_CAPPED,
+			right = pvp.left > 0 and number(pvp.left) or L.DONE_SHORT,
+			done = pvp.left == 0,
+		})
+	end
+
+	if UnitLevel("player") >= 60 then
+		for _, q in ipairs(Week:GetWeeklies()) do
+			task({ name = q.name, sub = L.WEEKLY_SUB, right = q.done and L.DONE_SHORT or L.OPEN_SHORT, done = q.done })
+		end
+	else
+		task({ name = L.WEEKLIES_AT_60, sub = L.WEEKLY_SUB, dim = true, color = MUTED, markColor = MUTED })
+	end
+
+	local function section(key, name, items, rightText, count)
+		local header = { kind = "header", key = key, name = name, count = count, rightText = rightText }
+		rows[#rows + 1] = header
+		if isOpen(key) then
+			for _, item in ipairs(items) do rows[#rows + 1] = item end
+		end
+	end
+
+	section("week:now", L.THIS_WEEK, tasks, L.RESET_IN:format(duration(Week:GetResetIn())), openCount)
+
+	local raids = {}
+	for _, raid in ipairs(Week:GetRaids()) do
+		raids[#raids + 1] = {
+			kind = "task",
+			name = raid.name,
+			sub = L.RAID_SUB:format(raid.killed, raid.total),
+			right = raid.killed >= raid.total and L.DONE_SHORT or (raid.killed .. "/" .. raid.total),
+			done = raid.killed >= raid.total,
+		}
+	end
+	if #raids == 0 then
+		raids[1] = { kind = "task", name = L.NO_RAIDS, sub = L.NO_RAIDS_SUB, dim = true, color = MUTED, markColor = MUTED }
+	end
+	section("week:raids", L.RAID_IDS, raids, nil, #Week:GetRaids())
+
+	local alts, now = {}, time()
+	for key, c in pairs(ns.db.chars) do
+		if key ~= ns.playerKey then
+			local w = c.week
+			local sub
+			if (c.level or 0) < 60 then
+				sub = L.ALT_BELOW_60:format(c.level or 0)
+			elseif not w or (w.resetAt or 0) < now then
+				sub = L.ALT_FRESH
+			else
+				sub = L.ALT_WEEK:format(w.done or 0, w.total or 0, w.raids or 0)
+				if w.pvpLeft and w.pvpLeft > 0 then sub = sub .. "  ·  " .. L.ALT_PVP_OPEN end
+			end
+			local color = classColor(c.class)
+			alts[#alts + 1] = { kind = "task", name = c.name, sub = sub, color = color, markColor = color, level = c.level or 0 }
+		end
+	end
+	table.sort(alts, function(a, b)
+		if a.level ~= b.level then return a.level > b.level end
+		return a.name < b.name
+	end)
+	if #alts > 0 then
+		section("week:alts", L.ALTS_THIS_WEEK, alts, nil, #alts)
+	end
+
+	return rows, openCount
+end
+
 function UI:Update()
 	if not frame or not frame:IsShown() then return end
 
@@ -898,8 +1005,9 @@ function UI:Update()
 		chars = hits
 	end
 
-	local counts = { open = #open, done = #done, chars = #chars }
-	local labels = { open = L.TAB_OPEN, done = L.TAB_DONE, chars = L.TAB_CHARS }
+	local week, weekOpen = weekRows()
+	local counts = { open = #open, done = #done, week = weekOpen, chars = #chars }
+	local labels = { open = L.TAB_OPEN, done = L.TAB_DONE, week = L.TAB_WEEK, chars = L.TAB_CHARS }
 	for key, tab in pairs(frame.tabs) do
 		local active = key == currentTab
 		tab.label:SetText(labels[key] .. "  " .. counts[key])
@@ -912,6 +1020,8 @@ function UI:Update()
 	local rows
 	if currentTab == "chars" then
 		rows = chars
+	elseif currentTab == "week" then
+		rows = week
 	elseif currentTab == "open" then
 		rows = grouped(open, true)
 	else
@@ -924,7 +1034,7 @@ function UI:Update()
 	else
 		frame.empty:SetText(currentTab == "open" and L.NOTHING_OPEN or L.NOTHING_DONE)
 	end
-	frame.empty:SetShown(counts[currentTab] == 0)
+	frame.empty:SetShown(currentTab ~= "week" and counts[currentTab] == 0)
 
 	frame.announce.label:SetText(L.ANNOUNCE .. ": " .. (ns.db.announce and L.ON or L.OFF))
 end

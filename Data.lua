@@ -209,6 +209,7 @@ function Data:Snapshot()
 	entry.spent, entry.free, entry.max = spent or 0, free or 0, max or 0
 	entry.classDone, entry.classTotal = classDone, classTotal
 	entry.seen = time()
+	entry.week = ns.Week:Snapshot()
 	db.chars[key] = entry
 
 	db.earned, db.total = self:GetAccountPoints()

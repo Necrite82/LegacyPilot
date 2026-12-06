@@ -52,6 +52,7 @@ events:SetScript("OnEvent", function(_, event, ...)
 		db.expanded = db.expanded or {}
 		db.groupOrder = db.groupOrder or {}
 		db.favorites = db.favorites or {}
+		db.learnedWeeklies = db.learnedWeeklies or {}
 		db.collapsed = nil -- 0.1.3/0.1.4, replaced by db.expanded
 		if db.announce == nil then db.announce = true end
 		-- 0.1.1 saved characters as "Name-" (empty realm), drop those
@@ -66,9 +67,17 @@ events:SetScript("OnEvent", function(_, event, ...)
 		listen("TRAIT_CONFIG_UPDATED")
 		listen("MAJOR_FACTION_RENOWN_LEVEL_CHANGED")
 		listen("PLAYER_LEVEL_UP")
+		listen("QUEST_TURNED_IN")
+		listen("UPDATE_INSTANCE_INFO")
+		listen("UPDATE_FACTION")
+		RequestRaidInfo()
 		ns:SetupMinimapButton()
 		-- give the server a moment, trait data is sometimes empty right at login
 		C_Timer.After(3, function() ns:Refresh() end)
+
+	elseif event == "QUEST_TURNED_IN" then
+		ns.Week:OnQuestTurnedIn(...)
+		ns:QueueRefresh()
 
 	elseif event == "ACHIEVEMENT_EARNED" then
 		local id, alreadyEarned = ...

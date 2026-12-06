@@ -1,3 +1,13 @@
+# 0.3.0
+
+- new "Week" tab with the weekly reset countdown
+- PvP rank and how many rank points are left before this week's cap
+- the level 60 weeklies from Pix Xizzix in Booty Bay, done or open
+- weeklies we don't know yet are picked up automatically when you turn them in at Pix
+- raid IDs of this week with bosses down
+- every alt at a glance: weeklies done, raid IDs, PvP cap
+- "Characters" tab is now called "Alts"
+
 # 0.2.1
 
 - header explains itself: "4 of 65 - collected, shared by all characters"
