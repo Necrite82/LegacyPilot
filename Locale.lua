@@ -84,6 +84,11 @@ local L = {
 	MAP_HERE       = "(you're here)",
 	MAP_NO_ZONE    = "No zone with exploration steps found.",
 	EXPLORE        = "Explore",
+	HERE_TAG       = "Right here: %s",
+	HERE_SUB       = "%d area(s) not explored yet",
+	ZONE_HINT      = "|cff6fb3a2%s|r: %d unexplored area(s) left. |cffb8975a/lp map|r shows them on the map.",
+	HINTS_OPTION   = "Zone hints",
+	MAP_CONTROLS   = "Wheel: zoom  ·  Drag: move  ·  Right-click: reset",
 	MAP_ERROR      = "The map window couldn't be built, the error is in BugSack. Please send it to the author.",
 	STEP_UNKNOWN   = "No coordinates yet. LegacyPilot learns them as soon as one of your characters has been there.",
 	OPEN_MAP       = "Open map",
@@ -93,7 +98,7 @@ local L = {
 	ON             = "on",
 	OFF            = "off",
 	ANNOUNCE_MSG   = "[LegacyPilot] %s done (+%d) - now %d/%d Legacy points",
-	HELP           = "/lp - toggle window, /lp map - exploration map of your zone, /lp announce - guild message on/off, /lp minimap - minimap button on/off, /lp toast - toast on/off, /lp test - show a test toast",
+	HELP           = "/lp - toggle window, /lp map - exploration map of your zone, /lp announce - guild message on/off, /lp hints - zone hints on/off, /lp minimap - minimap button on/off, /lp toast - toast on/off, /lp test - show a test toast",
 	MINIMAP_HINT   = "Left-click: open\nRight-click: guild message on/off\nDrag: move",
 	DATE           = "%Y-%m-%d",
 }
@@ -182,6 +187,11 @@ if GetLocale() == "deDE" then
 	L.MAP_HERE     = "(du bist hier)"
 	L.MAP_NO_ZONE  = "Keine Zone mit Erkundungs-Schritten gefunden."
 	L.EXPLORE      = "Erkunden"
+	L.HERE_TAG     = "Hier in %s"
+	L.HERE_SUB     = "%d Gebiet(e) noch unerkundet"
+	L.ZONE_HINT    = "|cff6fb3a2%s|r: noch %d unerkundete(s) Gebiet(e). |cffb8975a/lp map|r zeigt sie dir auf der Karte."
+	L.HINTS_OPTION = "Zonen-Hinweise"
+	L.MAP_CONTROLS = "Mausrad: Zoom  ·  Ziehen: verschieben  ·  Rechtsklick: zurück"
 	L.MAP_ERROR    = "Das Kartenfenster konnte nicht aufgebaut werden, der Fehler steht in BugSack. Bitte an den Autor schicken."
 	L.STEP_UNKNOWN = "Noch keine Koordinaten. LegacyPilot lernt sie, sobald einer deiner Charaktere dort war."
 	L.OPEN_MAP     = "Karte öffnen"
@@ -191,7 +201,7 @@ if GetLocale() == "deDE" then
 	L.ON           = "an"
 	L.OFF          = "aus"
 	L.ANNOUNCE_MSG = "[LegacyPilot] %s geschafft (+%d) - jetzt %d/%d Legacy-Punkte"
-	L.HELP         = "/lp - Fenster an/aus, /lp map - Erkundungskarte deiner Zone, /lp announce - Gildenmeldung an/aus, /lp minimap - Minimap-Button an/aus, /lp toast - Toast an/aus, /lp test - Test-Toast zeigen"
+	L.HELP         = "/lp - Fenster an/aus, /lp map - Erkundungskarte deiner Zone, /lp announce - Gildenmeldung an/aus, /lp hints - Zonen-Hinweise an/aus, /lp minimap - Minimap-Button an/aus, /lp toast - Toast an/aus, /lp test - Test-Toast zeigen"
 	L.MINIMAP_HINT = "Linksklick: öffnen\nRechtsklick: Gildenmeldung an/aus\nZiehen: verschieben"
 	L.DATE         = "%d.%m.%Y"
 end

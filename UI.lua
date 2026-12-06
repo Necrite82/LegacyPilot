@@ -384,6 +384,11 @@ local function createRow(row)
 	row.tag = text(row, 9.5, PATINA)
 	row.tag:SetPoint("TOPLEFT", 22, -7)
 	row.tag:SetText(L.NEXT_STEP:upper())
+	row.cardMap = ns.CreateButton(row, L.OPEN_MAP, function(self)
+		local zone = self:GetParent().data.zone
+		if zone then ns.MapView:OpenZone(zone.map) end
+	end, { small = true, primary = true })
+	row.cardMap:SetPoint("RIGHT", -12, 0)
 
 	-- step rows: green tick / red cross and a waypoint pin
 	row.check = row:CreateTexture(nil, "OVERLAY")
@@ -394,25 +399,15 @@ local function createRow(row)
 	row.pin:SetPoint("RIGHT", -12, 0)
 	row.pin:SetAtlas("Waypoint-MapPin-Untracked")
 
-	-- action row: two text links
-	local function link(onClick)
-		local b = CreateFrame("Button", nil, row)
-		b:SetHeight(18)
-		b.label = text(b, 11, PATINA)
-		b.label:SetPoint("LEFT")
-		b:SetScript("OnEnter", function(self) self.label:SetTextColor(TEXT[1], TEXT[2], TEXT[3]) end)
-		b:SetScript("OnLeave", function(self) self.label:SetTextColor(PATINA[1], PATINA[2], PATINA[3]) end)
-		b:SetScript("OnClick", onClick)
-		return b
-	end
-	row.mapLink = link(function(self)
+	-- action row under an open challenge
+	row.mapLink = ns.CreateButton(row, L.OPEN_MAP, function(self)
 		local d = self:GetParent().data
 		ns.MapView:Open(d.map, d.steps, nil, d.title)
-	end)
+	end, { small = true, primary = true })
 	row.mapLink:SetPoint("LEFT", 42, 0)
-	row.legacyLink = link(function(self)
+	row.legacyLink = ns.CreateButton(row, L.OPEN_LEGACY, function(self)
 		if ShowLegacyChallenge then ShowLegacyChallenge(self:GetParent().data.id) end
-	end)
+	end, { small = true })
 
 	row.sep = line(row, 0.12)
 	row.sep:SetPoint("BOTTOMLEFT", 4, 0)
@@ -537,6 +532,7 @@ local function initRow(row, data)
 	row.down:Hide()
 	row.accent:Hide()
 	row.tag:Hide()
+	row.cardMap:Hide()
 	row.check:Hide()
 	row.pin:Hide()
 	row.mapLink:Hide()
@@ -571,14 +567,10 @@ local function initRow(row, data)
 		row.right:Hide()
 		row.title:SetText("")
 		row.sep:SetAlpha(0.12)
-		row.mapLink.label:SetText(L.OPEN_MAP)
-		row.mapLink:SetWidth(row.mapLink.label:GetStringWidth() + 4)
 		row.mapLink:SetShown(data.map ~= nil)
-		row.legacyLink.label:SetText(L.OPEN_LEGACY)
-		row.legacyLink:SetWidth(row.legacyLink.label:GetStringWidth() + 4)
 		row.legacyLink:ClearAllPoints()
 		if data.map then
-			row.legacyLink:SetPoint("LEFT", row.mapLink, "RIGHT", 18, 0)
+			row.legacyLink:SetPoint("LEFT", row.mapLink, "RIGHT", 8, 0)
 		else
 			row.legacyLink:SetPoint("LEFT", 42, 0)
 		end
@@ -606,12 +598,20 @@ local function initRow(row, data)
 		row.accent:Show()
 		row.tag:Show()
 		row.title:ClearAllPoints()
-		row.title:SetPoint("TOPLEFT", 22, -20)
-		row.title:SetPoint("RIGHT", -60, 0)
-		row.title:SetFont(BODY_FONT, 14, "")
-		row.right:SetFont(TITLE_FONT, 20, "")
-		row.sub:SetText(data.need and L.NEXT_SUB:format(data.need - data.have) or (data.category or data.group or ""))
+		row.title:SetPoint("TOPLEFT", 22, -19)
+		row.title:SetPoint("RIGHT", -110, 0)
+		row.title:SetFont(BODY_FONT, 13, "")
+		row.right:SetFont(BODY_FONT, 13, "")
 		paint(row.mark, PATINA)
+		if data.zone then
+			row.tag:SetText(L.HERE_TAG:format(data.zone.name):upper())
+			row.sub:SetText(L.HERE_SUB:format(data.zone.open))
+			row.cardMap:Show()
+			row.right:Hide()
+		else
+			row.tag:SetText(L.NEXT_STEP:upper())
+			row.sub:SetText(data.need and L.NEXT_SUB:format(data.need - data.have) or (data.category or data.group or ""))
+		end
 	elseif data.kind == "challenge" then
 		initChallenge(row, data)
 	elseif data.kind == "task" then
@@ -863,7 +863,7 @@ local function build()
 
 	frame.scrollBox = CreateFrame("Frame", nil, frame, "WowScrollBoxList")
 	frame.scrollBox:SetPoint("TOPLEFT", 16, -256)
-	frame.scrollBox:SetPoint("BOTTOMRIGHT", -26, 40)
+	frame.scrollBox:SetPoint("BOTTOMRIGHT", -26, 44)
 
 	frame.scrollBar = CreateFrame("EventFrame", nil, frame, "MinimalScrollBar")
 	frame.scrollBar:SetPoint("TOPLEFT", frame.scrollBox, "TOPRIGHT", 6, 0)
@@ -872,9 +872,9 @@ local function build()
 	local view = CreateScrollBoxListLinearView()
 	view:SetElementExtentCalculator(function(_, data)
 		if data.kind == "header" then return HEADER_HEIGHT end
-		if data.kind == "next" then return 60 end
+		if data.kind == "next" then return 54 end
 		if data.kind == "step" then return 22 end
-		if data.kind == "actions" then return 28 end
+		if data.kind == "actions" then return 34 end
 		return ROW_HEIGHT
 	end)
 	view:SetElementInitializer("Button", initRow)
@@ -886,7 +886,7 @@ local function build()
 
 	frame.announce = CreateFrame("Button", nil, frame)
 	frame.announce:SetSize(160, 18)
-	frame.announce:SetPoint("BOTTOMLEFT", 22, 12)
+	frame.announce:SetPoint("BOTTOMLEFT", 22, 13)
 	frame.announce.label = text(frame.announce, 11, MUTED)
 	frame.announce.label:SetPoint("LEFT")
 	frame.announce:SetScript("OnClick", function()
@@ -895,15 +895,8 @@ local function build()
 	end)
 
 	-- quick way into the zone map, opens on the zone you're in
-	local explore = CreateFrame("Button", nil, frame)
-	explore:SetSize(90, 18)
-	explore:SetPoint("BOTTOM", 0, 12)
-	explore.label = text(explore, 11, PATINA)
-	explore.label:SetPoint("CENTER")
-	explore.label:SetText(L.EXPLORE)
-	explore:SetScript("OnEnter", function(self) self.label:SetTextColor(TEXT[1], TEXT[2], TEXT[3]) end)
-	explore:SetScript("OnLeave", function(self) self.label:SetTextColor(PATINA[1], PATINA[2], PATINA[3]) end)
-	explore:SetScript("OnClick", function() ns.MapView:OpenHere() end)
+	local explore = ns.CreateButton(frame, L.EXPLORE, function() ns.MapView:OpenHere() end, { primary = true })
+	explore:SetPoint("BOTTOM", 0, 10)
 
 	local version = text(frame, 10, MUTED)
 	version:SetPoint("BOTTOMRIGHT", -28, 14)
@@ -1075,6 +1068,21 @@ end
 -- The open challenge you're closest to finishing; if nothing has progress
 -- yet, simply the one worth the most points.
 local function nextStep(open)
+	-- standing in a zone with unexplored areas? that's the obvious next thing
+	local here = ns.Explore:CurrentZone()
+	local zone = here and ns.Explore:ZoneIndex()[here]
+	if zone and zone.open > 0 then
+		for _, c in ipairs(open) do
+			if c.name == zone.title then
+				local card = {}
+				for k, v in pairs(c) do card[k] = v end
+				card.kind = "next"
+				card.zone = zone
+				return card
+			end
+		end
+	end
+
 	local best, bestScore
 	for _, c in ipairs(open) do
 		local ratio = (c.need and c.need > 0) and (c.have / c.need) or 0

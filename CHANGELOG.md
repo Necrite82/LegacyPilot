@@ -1,3 +1,10 @@
+# 0.9.0
+
+- real buttons in the LegacyPilot look instead of plain text links
+- zone map: mouse wheel zooms towards the cursor, drag to move, right-click resets
+- the card on top of the Open tab now prefers the zone you're in ("Right here: Feralas") with a map button, and is a bit quieter
+- one line in chat when you log in or enter a zone with unexplored areas (`/lp hints` to turn it off)
+
 # 0.8.0
 
 - "Explore" at the bottom of the window (or `/lp map`) opens the map on the zone you're in

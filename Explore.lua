@@ -134,7 +134,11 @@ end
 
 -- Every exploration step of every challenge, grouped by the zone it's in.
 -- zones[map] = { name, title (challenge), open, steps = { {name, done, map, x, y}, ... } }
+local cachedIndex, cachedAt = nil, 0
+
 function Explore:ZoneIndex()
+	-- the window asks for this on every refresh, a few seconds old is fine
+	if cachedIndex and GetTime() - cachedAt < 5 then return cachedIndex end
 	local zones = {}
 	for _, category in ipairs(GetCategoryList() or {}) do
 		for i = 1, (GetCategoryNumAchievements(category)) or 0 do
@@ -168,7 +172,22 @@ function Explore:ZoneIndex()
 			end
 		end
 	end
+	cachedIndex, cachedAt = zones, GetTime()
 	return zones
+end
+
+-- One line in chat when you log in or enter a zone that still has unexplored
+-- areas. Once per zone and session, `/lp hints` turns it off.
+local hinted = {}
+function Explore:ZoneHint()
+	if ns.db.hints == false then return end
+	local map = self:CurrentZone()
+	if not map or hinted[map] then return end
+	local zone = self:ZoneIndex()[map]
+	if zone and zone.open > 0 then
+		hinted[map] = true
+		ns.Print(L.ZONE_HINT:format(zone.name, zone.open))
+	end
 end
 
 -- the zone you're standing in (walks up from sub maps like caves or cities)

@@ -79,6 +79,7 @@ events:SetScript("OnEvent", function(_, event, ...)
 		listen("ZONE_CHANGED_INDOORS")
 		listen("ZONE_CHANGED_NEW_AREA")
 		ns.Explore:OnZoneChanged()
+		C_Timer.After(6, function() ns.Explore:ZoneHint() end)
 		ns.Guild:Init()
 		RequestRaidInfo()
 		ns:SetupMinimapButton()
@@ -91,6 +92,10 @@ events:SetScript("OnEvent", function(_, event, ...)
 
 	elseif event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" or event == "ZONE_CHANGED_NEW_AREA" then
 		ns.Explore:OnZoneChanged()
+		if event == "ZONE_CHANGED_NEW_AREA" then
+			C_Timer.After(2, function() ns.Explore:ZoneHint() end)
+			ns:QueueRefresh()
+		end
 
 	elseif event == "CHAT_MSG_ADDON" then
 		ns.Guild:OnMessage(...)
@@ -115,6 +120,9 @@ SlashCmdList.LEGACYPILOT = function(msg)
 	msg = strtrim(msg or ""):lower()
 	if msg == "" then
 		ns.UI:Toggle()
+	elseif msg == "hints" then
+		ns.db.hints = ns.db.hints == false
+		ns.Print(L.HINTS_OPTION .. ": " .. (ns.db.hints and L.ON or L.OFF))
 	elseif msg == "map" then
 		ns.MapView:OpenHere()
 	elseif msg == "toast" then

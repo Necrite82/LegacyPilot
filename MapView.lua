@@ -23,6 +23,12 @@ local HEAD, FOOT = 50, 46
 local frame
 local state = {}
 
+-- zoom 1 = whole zone; pan is the map pixel at the top left corner of the view
+local zoom, panX, panY = 1, 0, 0
+local MAX_ZOOM = 5
+local drag
+local sizeMarkers -- defined further down, used when drawing markers
+
 local function fs(parent, size, color, font)
 	local s = parent:CreateFontString(nil, "OVERLAY")
 	s:SetFont(font or BODY_FONT, size, "")
@@ -36,23 +42,6 @@ local function solid(parent, color, alpha, layer, sub)
 	local t = parent:CreateTexture(nil, layer or "ARTWORK", nil, sub)
 	t:SetColorTexture(color[1], color[2], color[3], alpha or 1)
 	return t
-end
-
-local function textLink(parent, label, onClick)
-	local b = CreateFrame("Button", nil, parent)
-	b:SetHeight(20)
-	b.label = fs(b, 12, PATINA)
-	b.label:SetPoint("CENTER")
-	b.label:SetText(label)
-	b:SetWidth(b.label:GetStringWidth() + 8)
-	local under = solid(b, PATINA, 0.5)
-	under:SetHeight(1)
-	under:SetPoint("BOTTOMLEFT", 4, 1)
-	under:SetPoint("BOTTOMRIGHT", -4, 1)
-	b:SetScript("OnEnter", function(self) self.label:SetTextColor(TEXT[1], TEXT[2], TEXT[3]) end)
-	b:SetScript("OnLeave", function(self) self.label:SetTextColor(PATINA[1], PATINA[2], PATINA[3]) end)
-	b:SetScript("OnClick", onClick)
-	return b
 end
 
 ----------------------------------------------------------------------
@@ -164,22 +153,18 @@ local function drawMarkers(layer)
 		return m
 	end)
 
-	-- markers keep their size on screen no matter how far the canvas is scaled
-	local s = 1 / frame.canvas:GetScale()
 	state.open = 0
 	for _, step in ipairs(state.steps) do
 		if not step.done and step.map == state.map then
 			state.open = state.open + 1
 			local m = get()
 			m.step = step
-			m:SetSize(20 * s, 20 * s)
-			m.edge:SetSize(14 * s, 14 * s)
-			m.fill:SetSize(10 * s, 10 * s)
 			m:ClearAllPoints()
 			m:SetPoint("CENTER", frame.canvas, "TOPLEFT", step.x * layer.layerWidth, -step.y * layer.layerHeight)
 		end
 	end
 	done()
+	sizeMarkers()
 end
 
 local function updatePlayer()
@@ -194,6 +179,73 @@ local function updatePlayer()
 	else
 		frame.player:Hide()
 	end
+end
+
+----------------------------------------------------------------------
+-- zoom and pan
+----------------------------------------------------------------------
+
+local function scale()
+	return VIEW_W / state.layer.layerWidth * zoom
+end
+
+-- markers and the player dot keep their size on screen at any zoom
+function sizeMarkers()
+	local s = 1 / frame.canvas:GetScale()
+	for _, m in ipairs(frame.markers or {}) do
+		m:SetSize(20 * s, 20 * s)
+		m.edge:SetSize(14 * s, 14 * s)
+		m.fill:SetSize(10 * s, 10 * s)
+	end
+	frame.player:SetSize(9 * s, 9 * s)
+end
+
+local function applyView(resize)
+	local s = scale()
+	panX = math.max(0, math.min(panX, state.layer.layerWidth - VIEW_W / s))
+	panY = math.max(0, math.min(panY, state.layer.layerHeight - frame.viewH / s))
+	frame.canvas:SetScale(s)
+	frame.canvas:ClearAllPoints()
+	frame.canvas:SetPoint("TOPLEFT", frame.view, "TOPLEFT", -panX, panY)
+	if resize then sizeMarkers() end
+end
+
+local function cursorInView()
+	local x, y = GetCursorPosition()
+	local es = frame.view:GetEffectiveScale()
+	return x / es - frame.view:GetLeft(), frame.view:GetTop() - y / es
+end
+
+-- zoom towards the cursor, so the spot under the mouse stays put
+local function onWheel(_, delta)
+	if not state.layer then return end
+	local cx, cy = cursorInView()
+	local before = scale()
+	local mx, my = panX + cx / before, panY + cy / before
+	zoom = math.max(1, math.min(zoom * (delta > 0 and 1.25 or 0.8), MAX_ZOOM))
+	local after = scale()
+	panX, panY = mx - cx / after, my - cy / after
+	applyView(true)
+end
+
+local function onMouseDown(_, button)
+	if not state.layer then return end
+	if button == "RightButton" then
+		zoom, panX, panY = 1, 0, 0
+		applyView(true)
+	elseif button == "LeftButton" then
+		local cx, cy = cursorInView()
+		drag = { x = cx, y = cy, panX = panX, panY = panY }
+	end
+end
+
+local function updateDrag()
+	if not drag then return end
+	local cx, cy = cursorInView()
+	local s = scale()
+	panX = drag.panX - (cx - drag.x) / s
+	panY = drag.panY - (cy - drag.y) / s
+	applyView(false)
 end
 
 ----------------------------------------------------------------------
@@ -256,7 +308,11 @@ local function build()
 	frame.zoneButton = zoneButton
 	frame.sub = fs(frame, 11, MUTED)
 	frame.sub:SetPoint("TOPLEFT", 35, -32)
-	frame.sub:SetPoint("RIGHT", -40, 0)
+	frame.sub:SetPoint("RIGHT", -230, 0)
+	local controls = fs(frame, 10, MUTED)
+	controls:SetPoint("TOPRIGHT", -14, -33)
+	controls:SetJustifyH("RIGHT")
+	controls:SetText(L.MAP_CONTROLS)
 
 	local close = CreateFrame("Button", nil, frame)
 	close:SetSize(24, 24)
@@ -271,7 +327,14 @@ local function build()
 	view:SetSize(VIEW_W, viewH)
 	view:SetPoint("TOPLEFT", 12, -HEAD)
 	view:SetClipsChildren(true)
+	view:EnableMouse(true)
+	view:EnableMouseWheel(true)
+	view:SetScript("OnMouseWheel", onWheel)
+	view:SetScript("OnMouseDown", onMouseDown)
+	view:SetScript("OnMouseUp", function() drag = nil end)
+	view:SetScript("OnHide", function() drag = nil end)
 	frame.view = view
+	frame.viewH = viewH
 	local edge = solid(view, BRASS, 0.35, "OVERLAY")
 	edge:SetHeight(1); edge:SetPoint("BOTTOMLEFT"); edge:SetPoint("BOTTOMRIGHT")
 
@@ -284,13 +347,13 @@ local function build()
 	frame.coords = fs(frame, 11, MUTED)
 	frame.coords:SetPoint("TOPLEFT", frame.stepName, "BOTTOMLEFT", 0, -2)
 
-	frame.world = textLink(frame, L.MAP_WORLD, function() ns.Explore:OpenMap(state.map) end)
-	frame.world:SetPoint("BOTTOMRIGHT", -14, 14)
-	frame.waypoint = textLink(frame, L.MAP_SET_WAYPOINT, function()
+	frame.world = ns.CreateButton(frame, L.MAP_WORLD, function() ns.Explore:OpenMap(state.map) end)
+	frame.world:SetPoint("BOTTOMRIGHT", -12, 11)
+	frame.waypoint = ns.CreateButton(frame, L.MAP_SET_WAYPOINT, function()
 		local s = state.selected
 		if s then ns.Explore:SetWaypoint(s.map, s.x, s.y, s.name) end
-	end)
-	frame.waypoint:SetPoint("RIGHT", frame.world, "LEFT", -16, 0)
+	end, { primary = true })
+	frame.waypoint:SetPoint("RIGHT", frame.world, "LEFT", -8, 0)
 
 	-- you: a small diamond in your class colour
 	frame.player = frame.canvas:CreateTexture(nil, "OVERLAY", nil, 4)
@@ -302,6 +365,7 @@ local function build()
 
 	local elapsed = 0
 	frame:SetScript("OnUpdate", function(_, dt)
+		updateDrag()
 		elapsed = elapsed + dt
 		if elapsed > 0.25 then
 			elapsed = 0
@@ -335,8 +399,8 @@ function MapView:Open(map, steps, selected, title)
 
 	state.map, state.layer, state.steps = map, layer, steps or {}
 	frame.canvas:SetSize(layer.layerWidth, layer.layerHeight)
-	frame.canvas:SetScale(VIEW_W / layer.layerWidth)
-	frame.player:SetSize(9 / frame.canvas:GetScale(), 9 / frame.canvas:GetScale())
+	zoom, panX, panY = 1, 0, 0
+	applyView(false)
 
 	local info = C_Map.GetMapInfo(map)
 	frame.title:SetText(info and info.name or "")
