@@ -100,6 +100,7 @@ local L = {
 	ANNOUNCE_MSG   = "[LegacyPilot] %s done (+%d) - now %d/%d Legacy points",
 	HELP           = "/lp - toggle window, /lp map - exploration map of your zone, /lp announce - guild message on/off, /lp hints - zone hints on/off, /lp minimap - minimap button on/off, /lp tracker - tracker on/off (/lp tracker reset puts it back), /lp toast - toast on/off, /lp test - show a test toast",
 	TRACKER        = "Tracker",
+	GUILD_ALTS     = "alts: %s",
 	TRACK_AREAS    = "%d areas left",
 	TRACK_POINTS   = "%d Legacy points",
 	TRACK_CLICK    = "Click: open LegacyPilot",
@@ -210,6 +211,7 @@ if GetLocale() == "deDE" then
 	L.ANNOUNCE_MSG = "[LegacyPilot] %s geschafft (+%d) - jetzt %d/%d Legacy-Punkte"
 	L.HELP         = "/lp - Fenster an/aus, /lp map - Erkundungskarte deiner Zone, /lp announce - Gildenmeldung an/aus, /lp hints - Zonen-Hinweise an/aus, /lp minimap - Minimap-Button an/aus, /lp tracker - Tracker an/aus (/lp tracker reset setzt ihn zurück), /lp toast - Toast an/aus, /lp test - Test-Toast zeigen"
 	L.TRACKER      = "Tracker"
+	L.GUILD_ALTS   = "Twinks: %s"
 	L.TRACK_AREAS  = "noch %d Gebiete"
 	L.TRACK_POINTS = "%d Legacy-Punkte"
 	L.TRACK_CLICK  = "Klick: LegacyPilot öffnen"

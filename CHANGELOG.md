@@ -1,3 +1,7 @@
+# 1.1.1
+
+- guild board: one line per account instead of one per character. Legacy points belong to the account, so your alts showed up as extra players with the same points. The line is named after the character seen last, the others are listed as alts. Players still on an older version show up once per character until they update.
+
 # 1.1.0
 
 - tracker: a small list on the screen edge with your next step and up to three starred challenges, with progress ("4 areas left", "6/9"). Click a line to open its zone map or the window, drag the header to move it, `/lp tracker` switches it off, `/lp tracker reset` puts it back. Hidden in combat.

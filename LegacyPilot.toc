@@ -3,7 +3,7 @@
 ## Notes: Legacy challenges, points and rewards for all your characters in one small window.
 ## Notes-deDE: Legacy-Herausforderungen, Punkte und Belohnungen aller Charaktere in einem kleinen Fenster.
 ## Author: Necrite82
-## Version: 1.1.0
+## Version: 1.1.1
 ## SavedVariables: LegacyPilotDB
 ## IconTexture: Interface\AddOns\LegacyPilot\Media\icon
 ## AddonCompartmentFunc: LegacyPilot_OnCompartmentClick

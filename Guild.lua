@@ -4,8 +4,12 @@ local addonName, ns = ...
 -- Legacy points over the hidden addon channel, nothing shows up in chat.
 --
 -- Messages (version 1), fields separated by ":":
---   H:1:earned:total:class:version   hello on login, others answer with D
---   D:1:earned:total:class:version   data, sent on change or as answer
+--   H:1:earned:total:class:version:account   hello on login, others answer with D
+--   D:1:earned:total:class:version:account   data, sent on change or as answer
+--
+-- Legacy points belong to the account, so every alt would show up with the
+-- same points. "account" is a random tag made once per account (since 1.1.1,
+-- older versions leave it out); the board shows one line per account.
 
 local Guild = {}
 ns.Guild = Guild
@@ -41,10 +45,23 @@ local function canSend()
 	return true
 end
 
+local function accountTag()
+	if not ns.db.account then
+		local chars = "abcdefghijkmnpqrstuvwxyz23456789"
+		local tag = {}
+		for i = 1, 10 do
+			local n = math.random(#chars)
+			tag[i] = chars:sub(n, n)
+		end
+		ns.db.account = table.concat(tag)
+	end
+	return ns.db.account
+end
+
 local function payload(kind)
 	local earned, total = ns.Data:GetAccountPoints()
 	local _, classFile = UnitClass("player")
-	return table.concat({ kind, PROTOCOL, earned, total, classFile, version() }, ":")
+	return table.concat({ kind, PROTOCOL, earned, total, classFile, version(), accountTag() }, ":")
 end
 
 local function send(kind, channel, target)
@@ -53,10 +70,10 @@ local function send(kind, channel, target)
 end
 
 -- our own entry, so you see yourself in the list without any messages
-local function remember(name, earned, total, classFile, ver)
+local function remember(name, earned, total, classFile, ver, account)
 	local list = store()
 	if not list then return end
-	list[name] = { earned = earned, total = total, class = classFile, version = ver, seen = time() }
+	list[name] = { earned = earned, total = total, class = classFile, version = ver, seen = time(), account = account }
 end
 
 function Guild:Init()
@@ -83,7 +100,7 @@ end
 function Guild:UpdateSelf()
 	local earned, total = ns.Data:GetAccountPoints()
 	local _, classFile = UnitClass("player")
-	remember(UnitName("player"), earned, total, classFile, version())
+	remember(UnitName("player"), earned, total, classFile, version(), accountTag())
 
 	-- points went up: let the others know, but not more than once a minute
 	if lastEarned and earned ~= lastEarned and GetTime() - lastBroadcast > 60 then
@@ -98,12 +115,13 @@ function Guild:OnMessage(prefix, message, _, sender)
 	local name = Ambiguate(sender or "", "none")
 	if name == "" or name == UnitName("player") then return end
 
-	local kind, proto, earned, total, classFile, ver = strsplit(":", message)
+	local kind, proto, earned, total, classFile, ver, account = strsplit(":", message)
 	if proto ~= PROTOCOL or (kind ~= "H" and kind ~= "D") then return end
 	earned, total = tonumber(earned), tonumber(total)
 	if not earned or not total or earned < 0 or earned > 10000 then return end
 
-	remember(name, earned, total, classFile, ver)
+	if account and not account:match("^%w+$") then account = nil end
+	remember(name, earned, total, classFile, ver, account)
 
 	-- answer a hello directly, once per person and minute
 	if kind == "H" and GetTime() - (lastAnswer[name] or 0) > 60 then
@@ -114,15 +132,42 @@ function Guild:OnMessage(prefix, message, _, sender)
 	if ns.UI then ns.UI:Update() end
 end
 
--- sorted list for the window
+local function isMine(name)
+	for _, char in pairs(ns.db.chars) do
+		if char.name == name then return true end
+	end
+	return false
+end
+
+-- sorted list for the window, one line per account: named after the
+-- character seen last, the others listed as alts
 function Guild:GetBoard()
 	local list = store() or {}
-	local board = {}
+	local mine = accountTag()
+	local byAccount = {}
 	for name, entry in pairs(list) do
-		board[#board + 1] = {
-			name = name, earned = entry.earned or 0, total = entry.total or 0,
-			class = entry.class, version = entry.version, seen = entry.seen or 0,
-		}
+		-- your own characters from before 1.1.1 have no tag yet
+		local account = entry.account or (isMine(name) and mine) or ("name:" .. name)
+		local group = byAccount[account]
+		if not group then
+			group = { alts = {} }
+			byAccount[account] = group
+		end
+		if not group.name or (entry.seen or 0) > group.seen then
+			if group.name then group.alts[#group.alts + 1] = group.name end
+			group.name, group.seen = name, entry.seen or 0
+			group.earned, group.total = entry.earned or 0, entry.total or 0
+			group.class, group.version = entry.class, entry.version
+		else
+			group.alts[#group.alts + 1] = name
+		end
+		group.mine = account == mine
+	end
+
+	local board = {}
+	for _, group in pairs(byAccount) do
+		table.sort(group.alts)
+		board[#board + 1] = group
 	end
 	table.sort(board, function(a, b)
 		if a.earned ~= b.earned then return a.earned > b.earned end

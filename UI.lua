@@ -1084,14 +1084,16 @@ local function peopleRows(chars, query)
 	local board = ns.Guild:GetBoard()
 	local items = {}
 	for i, p in ipairs(board) do
-		if not query or matches(query, p.name) then
+		if not query or matches(query, p.name, table.concat(p.alts, " ")) then
 			local color = classColor(p.class)
 			local name = i .. ".  " .. p.name
-			if p.name == UnitName("player") then name = name .. "  |cff86837e" .. L.YOU .. "|r" end
+			if p.mine then name = name .. "  |cff86837e" .. L.YOU .. "|r" end
+			local sub = L.GUILD_SUB:format(p.version or "?", date(L.DATE, p.seen))
+			if #p.alts > 0 then sub = sub .. "  ·  " .. L.GUILD_ALTS:format(table.concat(p.alts, ", ")) end
 			items[#items + 1] = {
 				kind = "task", name = name, color = color,
 				markColor = i <= 3 and BRASS or MUTED,
-				sub = L.GUILD_SUB:format(p.version or "?", date(L.DATE, p.seen)),
+				sub = sub,
 				right = tostring(p.earned),
 			}
 		end
