@@ -40,6 +40,7 @@ function ns:Refresh()
 	if self.UI then
 		self.UI:Update()
 	end
+	self.Tracker:Update()
 end
 
 events:SetScript("OnEvent", function(_, event, ...)
@@ -56,6 +57,7 @@ events:SetScript("OnEvent", function(_, event, ...)
 		db.learnedWeeklies = db.learnedWeeklies or {}
 		db.guild = db.guild or {}
 		db.places = db.places or {}
+		db.tracker = db.tracker or {}
 		if db.toast == nil then db.toast = true end
 		db.collapsed = nil -- 0.1.3/0.1.4, replaced by db.expanded
 		if db.announce == nil then db.announce = true end
@@ -133,6 +135,10 @@ SlashCmdList.LEGACYPILOT = function(msg)
 		ns.db.toast = true
 		ns:ShowToast(L.TOAST_SAMPLE, 2)
 		ns.db.toast = saved
+	elseif msg == "tracker" then
+		ns.Tracker:Toggle()
+	elseif msg == "tracker reset" then
+		ns.Tracker:Reset()
 	elseif msg == "minimap" then
 		ns:ToggleMinimapButton()
 	elseif msg == "announce" then

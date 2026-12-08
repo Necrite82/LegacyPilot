@@ -98,7 +98,14 @@ local L = {
 	ON             = "on",
 	OFF            = "off",
 	ANNOUNCE_MSG   = "[LegacyPilot] %s done (+%d) - now %d/%d Legacy points",
-	HELP           = "/lp - toggle window, /lp map - exploration map of your zone, /lp announce - guild message on/off, /lp hints - zone hints on/off, /lp minimap - minimap button on/off, /lp toast - toast on/off, /lp test - show a test toast",
+	HELP           = "/lp - toggle window, /lp map - exploration map of your zone, /lp announce - guild message on/off, /lp hints - zone hints on/off, /lp minimap - minimap button on/off, /lp tracker - tracker on/off (/lp tracker reset puts it back), /lp toast - toast on/off, /lp test - show a test toast",
+	TRACKER        = "Tracker",
+	TRACK_AREAS    = "%d areas left",
+	TRACK_POINTS   = "%d Legacy points",
+	TRACK_CLICK    = "Click: open LegacyPilot",
+	TRACK_CLICK_MAP = "Click: open the map of this zone",
+	TRACK_HEADER_TIP = "Your next step and your starred challenges. Drag here to move, /lp tracker to switch off. Hidden in combat.",
+	WEEK_RESET_TIP = "Weekly reset",
 	MINIMAP_HINT   = "Left-click: open\nRight-click: guild message on/off\nDrag: move",
 	DATE           = "%Y-%m-%d",
 }
@@ -201,7 +208,14 @@ if GetLocale() == "deDE" then
 	L.ON           = "an"
 	L.OFF          = "aus"
 	L.ANNOUNCE_MSG = "[LegacyPilot] %s geschafft (+%d) - jetzt %d/%d Legacy-Punkte"
-	L.HELP         = "/lp - Fenster an/aus, /lp map - Erkundungskarte deiner Zone, /lp announce - Gildenmeldung an/aus, /lp hints - Zonen-Hinweise an/aus, /lp minimap - Minimap-Button an/aus, /lp toast - Toast an/aus, /lp test - Test-Toast zeigen"
+	L.HELP         = "/lp - Fenster an/aus, /lp map - Erkundungskarte deiner Zone, /lp announce - Gildenmeldung an/aus, /lp hints - Zonen-Hinweise an/aus, /lp minimap - Minimap-Button an/aus, /lp tracker - Tracker an/aus (/lp tracker reset setzt ihn zurück), /lp toast - Toast an/aus, /lp test - Test-Toast zeigen"
+	L.TRACKER      = "Tracker"
+	L.TRACK_AREAS  = "noch %d Gebiete"
+	L.TRACK_POINTS = "%d Legacy-Punkte"
+	L.TRACK_CLICK  = "Klick: LegacyPilot öffnen"
+	L.TRACK_CLICK_MAP = "Klick: Karte dieser Zone öffnen"
+	L.TRACK_HEADER_TIP = "Dein nächster Schritt und deine Favoriten. Hier ziehen zum Verschieben, /lp tracker schaltet ihn aus. Im Kampf ausgeblendet."
+	L.WEEK_RESET_TIP = "Wochen-Reset"
 	L.MINIMAP_HINT = "Linksklick: öffnen\nRechtsklick: Gildenmeldung an/aus\nZiehen: verschieben"
 	L.DATE         = "%d.%m.%Y"
 end

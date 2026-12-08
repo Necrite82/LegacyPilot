@@ -1061,41 +1061,14 @@ local function duration(seconds)
 	return L.HOURS_MINUTES:format(hours, math.floor(seconds % 3600 / 60))
 end
 
+ns.Duration = duration
+
 local function number(n)
 	return BreakUpLargeNumbers and BreakUpLargeNumbers(n) or tostring(n)
 end
 
--- The open challenge you're closest to finishing; if nothing has progress
--- yet, simply the one worth the most points.
 local function nextStep(open)
-	-- standing in a zone with unexplored areas? that's the obvious next thing
-	local here = ns.Explore:CurrentZone()
-	local zone = here and ns.Explore:ZoneIndex()[here]
-	if zone and zone.open > 0 then
-		for _, c in ipairs(open) do
-			if c.name == zone.title then
-				local card = {}
-				for k, v in pairs(c) do card[k] = v end
-				card.kind = "next"
-				card.zone = zone
-				return card
-			end
-		end
-	end
-
-	local best, bestScore
-	for _, c in ipairs(open) do
-		local ratio = (c.need and c.need > 0) and (c.have / c.need) or 0
-		if ratio < 1 then
-			local score = ratio * 100 + c.points
-			if not bestScore or score > bestScore then best, bestScore = c, score end
-		end
-	end
-	if not best then return end
-	local card = {}
-	for k, v in pairs(best) do card[k] = v end
-	card.kind = "next"
-	return card
+	return ns.Data:NextStep(open)
 end
 
 -- Alts tab: your own characters, then the guild board.

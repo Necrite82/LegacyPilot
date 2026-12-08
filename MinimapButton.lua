@@ -33,6 +33,18 @@ local function showTooltip(self)
 		if level then
 			GameTooltip:AddDoubleLine(L.NEXT_REWARD, name .. " (" .. level .. ")", 0.85, 0.83, 0.79, 0.435, 0.702, 0.635)
 		end
+		local step = ns.Data:NextStep(ns.Data:GetOpen())
+		if step then
+			GameTooltip:AddDoubleLine(L.NEXT_STEP, step.name, 0.85, 0.83, 0.79, 0.85, 0.83, 0.79)
+		end
+		local here = ns.Explore:CurrentZone()
+		local zone = here and ns.Explore:ZoneIndex()[here]
+		if zone and zone.open > 0 then
+			GameTooltip:AddDoubleLine(zone.name, L.TRACK_AREAS:format(zone.open), 0.85, 0.83, 0.79, 0.722, 0.592, 0.353)
+		end
+	end
+	if ns.Duration then
+		GameTooltip:AddDoubleLine(L.WEEK_RESET_TIP, ns.Duration(ns.Week:GetResetIn()), 0.85, 0.83, 0.79, 0.525, 0.514, 0.494)
 	end
 	GameTooltip:AddLine(" ")
 	GameTooltip:AddLine(L.MINIMAP_HINT, 0.525, 0.514, 0.494)

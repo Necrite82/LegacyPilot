@@ -34,6 +34,10 @@ The result is a clear answer to **what to do next**, right when you log in and f
 - **Reward track** with every reward as an icon, real item and mount tooltips, ctrl-click to preview
 - Your portrait with one diamond per point: brass = spent, green = still free; a reminder when points are waiting
 
+**Tracker**
+- A small list on the screen edge like Blizzard's quest tracker: your **next step** and up to three favorites with progress
+- Click opens the zone map, move it anywhere, hidden in combat
+
 **Challenges**
 - Sorted into Blizzard's categories, folded, in **your own order** (arrows on every category)
 - **Favorites** with a star, pinned to the top
@@ -91,6 +95,7 @@ The result is a clear answer to **what to do next**, right when you log in and f
 | `/lp toast` | challenge card on/off |
 | `/lp test` | show a test card |
 | `/lp minimap` | minimap button on/off |
+| `/lp tracker` | tracker on the screen edge on/off (`/lp tracker reset` puts it back) |
 
 ## Good to know
 

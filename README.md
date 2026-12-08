@@ -34,6 +34,10 @@ Daraus entsteht eine klare Antwort auf die Frage **was du als Nächstes tun soll
 - **Belohnungsleiste** mit jeder Belohnung als Icon, echter Item- und Mount-Tooltip, Strg-Klick für die Vorschau
 - Dein Porträt mit einer Raute pro Punkt: Messing = verteilt, Grün = noch frei; Hinweis, wenn Punkte warten
 
+**Tracker**
+- Kleine Liste am Bildschirmrand wie Blizzards Quest-Tracker: dein **nächster Schritt** und bis zu drei Favoriten mit Fortschritt
+- Klick öffnet die Zonenkarte, frei verschiebbar, im Kampf ausgeblendet
+
 **Herausforderungen**
 - Nach Blizzards Kategorien, zugeklappt, in **deiner eigenen Reihenfolge** (Pfeile an jeder Kategorie)
 - **Favoriten** per Stern, oben angeheftet
@@ -91,6 +95,7 @@ Daraus entsteht eine klare Antwort auf die Frage **was du als Nächstes tun soll
 | `/lp toast` | Erfolgs-Karte an/aus |
 | `/lp test` | Erfolgs-Karte zur Probe zeigen |
 | `/lp minimap` | Minimap-Button an/aus |
+| `/lp tracker` | Tracker am Bildschirmrand an/aus (`/lp tracker reset` setzt ihn zurück) |
 
 ## Gut zu wissen
 

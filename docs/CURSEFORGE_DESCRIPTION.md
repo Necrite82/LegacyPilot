@@ -18,6 +18,10 @@ Blizzard's Legacy window shows one character at a time and hides the useful bits
 - Click a challenge and its steps fold out: green tick = done, red cross = still open
 - Search by name, description or category
 
+**Tracker**
+- A small list on the screen edge, like the quest tracker: your next step and up to three starred challenges with their progress
+- Click a line to open its zone map, drag it wherever you like, hidden in combat
+
 **Exploration**
 - Click an exploration step and a small zone map opens: explored parts drawn, the rest left blank, a marker on every open step
 - Positions come from the Forever game data, so this works for areas you've never been to (547 of 551 steps)
@@ -46,6 +50,7 @@ Blizzard's Legacy window shows one character at a time and hides the useful bits
 - `/lp hints` - zone hints in chat on/off
 - `/lp toast` - challenge card on/off (`/lp test` shows one)
 - `/lp minimap` - minimap button on/off
+- `/lp tracker` - tracker on the screen edge on/off (`/lp tracker reset` puts it back)
 
 ## Good to know
 
@@ -68,4 +73,4 @@ Blizzard's Legacy window shows one character at a time and hides the useful bits
 - Wochenplan: Reset-Countdown, PvP-Rang-Cap, Wochenquests bei Pix Xizzix, Raid-IDs, alle Twinks
 - Gilden-Rangliste, Erfolgs-Karte und optionale Gildenmeldung
 
-Befehle: `/lp`, `/lp map`, `/lp announce`, `/lp toast`, `/lp test`, `/lp minimap`
+Befehle: `/lp`, `/lp map`, `/lp announce`, `/lp toast`, `/lp test`, `/lp minimap`, `/lp tracker`

@@ -177,6 +177,48 @@ function Data:GetChallenges()
 	return list
 end
 
+-- The open challenge you're closest to finishing; if nothing has progress
+-- yet, simply the one worth the most points.
+function Data:NextStep(open)
+	-- standing in a zone with unexplored areas? that's the obvious next thing
+	local here = ns.Explore:CurrentZone()
+	local zone = here and ns.Explore:ZoneIndex()[here]
+	if zone and zone.open > 0 then
+		for _, c in ipairs(open) do
+			if c.name == zone.title then
+				local card = {}
+				for k, v in pairs(c) do card[k] = v end
+				card.kind = "next"
+				card.zone = zone
+				return card
+			end
+		end
+	end
+
+	local best, bestScore
+	for _, c in ipairs(open) do
+		local ratio = (c.need and c.need > 0) and (c.have / c.need) or 0
+		if ratio < 1 then
+			local score = ratio * 100 + c.points
+			if not bestScore or score > bestScore then best, bestScore = c, score end
+		end
+	end
+	if not best then return end
+	local card = {}
+	for k, v in pairs(best) do card[k] = v end
+	card.kind = "next"
+	return card
+end
+
+-- just the open ones, for the tracker and the minimap tooltip
+function Data:GetOpen()
+	local open = {}
+	for _, c in ipairs(self:GetChallenges()) do
+		if not c.done then open[#open + 1] = c end
+	end
+	return open
+end
+
 local function classProgress(classFile)
 	local category = classCategory(classFile)
 	if not category then return 0, 0 end

@@ -1,3 +1,8 @@
+# 1.1.0
+
+- tracker: a small list on the screen edge with your next step and up to three starred challenges, with progress ("4 areas left", "6/9"). Click a line to open its zone map or the window, drag the header to move it, `/lp tracker` switches it off, `/lp tracker reset` puts it back. Hidden in combat.
+- minimap tooltip: also shows the next step, how many areas are left in the zone you're in, and the time until the weekly reset
+
 # 1.0.0
 
 First stable release.
