@@ -4,6 +4,13 @@
 
 Blizzard's Legacy window shows one character at a time and hides the useful bits a few clicks deep. LegacyPilot puts it all in one small window you open from the minimap or with `/lp`.
 
+## New in 2.0
+
+- **New window in Blizzard's look** with five tabs below it: **Now** (next step, favorites, everything at 75 % or more), **Challenges** (open and done), **Explore** (every zone with its open areas, one click opens the map), **Week** (this week and raid IDs) and **Alts & guild**
+- **Settings page** behind the gear: guild message, zone hints, toast, tracker, minimap button and window layout with one click. The ink and brass window stays as "classic"
+- **Free points?** A "spend" button opens Blizzard's Legacy window right away
+- `/lp now`, `explore`, `week`, `alts`, `settings` and more open a page directly
+
 ## What it does
 
 **Points and rewards**
@@ -56,6 +63,7 @@ Blizzard's Legacy window shows one character at a time and hides the useful bits
 - `/lp toast` - challenge card on/off (`/lp test` shows one)
 - `/lp minimap` - minimap button on/off
 - `/lp tracker` - tracker on the screen edge on/off (`/lp tracker reset` puts it back)
+- `/lp now`, `open`, `done`, `explore`, `week`, `raids`, `alts`, `guild`, `settings` - open that page
 
 ## Good to know
 
@@ -70,6 +78,7 @@ Blizzard's Legacy window shows one character at a time and hides the useful bits
 
 **Dein Legacy-Fortschritt auf einer Seite: Herausforderungen, Belohnungen, Wochenplan, Twinks und eine Erkundungskarte, gebaut für WoW: Forever.**
 
+- **Neu in 2.0:** Blizzard-Fenster mit fünf Reitern (Jetzt, Herausforderungen, Erkunden, Woche, Twinks & Gilde), „Fast geschafft“ ab 75 %, Gebietsliste mit offenen Bereichen, Einstellungsseite per Klick, „ausgeben“-Knopf für freie Punkte
 - Legacy-Punkte mit Erklärung, Belohnungsleiste mit echten Item-Tooltips und Vorschau
 - Herausforderungen nach Kategorien, einklappbar, eigene Reihenfolge, Favoriten, Suche
 - Nächster Schritt: deine aktuelle Zone, wenn dort noch etwas unerkundet ist, sonst die Herausforderung, der du am nächsten bist
@@ -79,4 +88,4 @@ Blizzard's Legacy window shows one character at a time and hides the useful bits
 - Wochenplan: Reset-Countdown, PvP-Rang-Cap, Wochenquests bei Pix Xizzix, Raid-IDs, alle Twinks
 - Gilden-Rangliste, Erfolgs-Karte und optionale Gildenmeldung
 
-Befehle: `/lp`, `/lp map`, `/lp announce`, `/lp hints`, `/lp toast`, `/lp test`, `/lp minimap`, `/lp tracker`
+Befehle: `/lp`, `/lp map`, `/lp announce`, `/lp hints`, `/lp toast`, `/lp test`, `/lp minimap`, `/lp tracker`, dazu `/lp jetzt`, `erkunden`, `woche`, `twinks`, `einstellungen` und weitere für die Seiten
