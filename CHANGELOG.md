@@ -1,3 +1,7 @@
+# 2.0.1
+
+- settings page: its header no longer shows a "+" and cannot be folded away, the list is always open
+
 # 2.0.0
 
 - new window in Blizzard's look: rock background, metal frame, the round close button and five tabs below the window: Now, Challenges, Explore, Week, Alts & guild. Pages of a tab sit as red buttons in the header. The ink and brass window stays as "classic" in the settings.
