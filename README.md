@@ -29,6 +29,11 @@ Daraus entsteht eine klare Antwort auf die Frage **was du als Nächstes tun soll
 
 ## Funktionen
 
+**Fenster (2.0)**
+- Blizzard-Rahmen mit fünf Reitern unter dem Fenster: **Jetzt** (nächster Schritt, Favoriten, „Fast geschafft“ ab 75 %), **Herausforderungen** (Offen, Erledigt), **Erkunden** (alle Gebiete mit offenen Bereichen, Klick öffnet die Karte), **Woche** (Diese Woche, Raid-IDs) und **Twinks & Gilde**
+- Einstellungen hinter dem Zahnrad, alles per Klick; das alte Tinte-und-Messing-Fenster bleibt als „Klassisch“ wählbar
+- Freie Legacy-Punkte zeigen „X frei – ausgeben“ und öffnen Blizzards Legacy-Fenster
+
 **Punkte und Belohnungen**
 - Legacy-Punkte mit Erklärung: gesammelt für den ganzen Account, verteilt pro Charakter
 - **Belohnungsleiste** mit jeder Belohnung als Icon, echter Item- und Mount-Tooltip, Strg-Klick für die Vorschau
@@ -96,6 +101,7 @@ Daraus entsteht eine klare Antwort auf die Frage **was du als Nächstes tun soll
 | `/lp test` | Erfolgs-Karte zur Probe zeigen |
 | `/lp minimap` | Minimap-Button an/aus |
 | `/lp tracker` | Tracker am Bildschirmrand an/aus (`/lp tracker reset` setzt ihn zurück) |
+| `/lp jetzt`, `offen`, `erledigt`, `erkunden`, `woche`, `raids`, `twinks`, `gilde`, `einstellungen` | Seite direkt öffnen (englische Wörter gehen auch) |
 
 ## Gut zu wissen
 

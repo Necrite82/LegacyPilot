@@ -1,0 +1,16 @@
+name: LegacyPilot checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1 lua5.4
+      - name: Syntax and window tests
+        run: |
+          for version in 5.1 5.4; do
+            for f in *.lua tests/*.lua; do "luac$version" -p "$f"; done
+            "lua$version" tests/run.lua
+          done

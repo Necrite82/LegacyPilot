@@ -1,3 +1,16 @@
+# 2.0.0
+
+- new window in Blizzard's look: rock background, metal frame, the round close button and five tabs below the window: Now, Challenges, Explore, Week, Alts & guild. Pages of a tab sit as red buttons in the header. The ink and brass window stays as "classic" in the settings.
+- Now: your next step, starred challenges and everything at 75 % or more under "Almost done"
+- Explore: every zone with its open areas, a click opens the zone map; "Map of this zone" in the header
+- Week has its own pages for this week and raid IDs, Alts & guild for your alts and the guild board
+- settings page behind the gear: guild message, zone hints, toast, tracker, minimap button and window layout per click, plus test toast and tracker reset
+- free Legacy points show a "X free - spend" button that opens Blizzard's Legacy window
+- `/lp now`, `open`, `done`, `explore`, `week`, `raids`, `alts`, `guild`, `settings` open the page directly (German words work too)
+- the window can be moved by its title bar
+- fix: turning in a quest could throw an error when the game hands out the quest giver as a secret value
+- offline tests for the window, run on every release
+
 # 1.1.1
 
 - guild board: one line per account instead of one per character. Legacy points belong to the account, so your alts showed up as extra players with the same points. The line is named after the character seen last, the others are listed as alts. Players still on an older version show up once per character until they update.
