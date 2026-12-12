@@ -147,6 +147,7 @@ free = 0
 -- settings behind the gear, toggled by clicking rows
 frame.gear.scripts.OnClick(frame.gear)
 assert(rows()[1].key == "settings", "The gear opens the settings")
+assert(rows()[1].fixed, "The settings header cannot fold")
 local toast
 for _, row in ipairs(rows()) do if row.name == L.TOAST_OPTION then toast = row end end
 toast.onClick()

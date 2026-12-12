@@ -329,7 +329,7 @@ local function onRowClick(row)
 	end
 
 	if data.kind == "header" then
-		if not searching then
+		if not searching and not data.fixed then
 			ns.db.expanded[data.key] = not isOpen(data.key)
 			UI:Update()
 		end
@@ -445,14 +445,16 @@ local function createRow(row)
 end
 
 local function initHeader(row, data)
-	local open = isOpen(data.key)
+	-- fixed headers (settings) cannot fold, so they show no +/-
+	local open = data.fixed or isOpen(data.key)
 
 	row.title:SetFont(BODY_FONT, 11, "")
 	row.title:ClearAllPoints()
 	row.title:SetPoint("LEFT", 22, -2)
 	row.title:SetPoint("RIGHT", -80, 0)
 	local count = data.count and ("   |cff86837e" .. data.count .. "|r") or ""
-	row.title:SetText((open and "-  " or "+  ") .. data.name:upper() .. count)
+	local sign = data.fixed and "" or (open and "-  " or "+  ")
+	row.title:SetText(sign .. data.name:upper() .. count)
 	local c = data.key == FAVORITES and PATINA or BRASS
 	row.title:SetTextColor(c[1], c[2], c[3])
 
@@ -1506,7 +1508,7 @@ end
 
 local function settingsRows()
 	local db = ns.db
-	local rows = { { kind = "header", key = "settings", name = L.SETTINGS } }
+	local rows = { { kind = "header", key = "settings", name = L.SETTINGS, fixed = true } }
 	rows[#rows + 1] = settingRow(L.ANNOUNCE, db.announce, function() db.announce = not db.announce end)
 	rows[#rows + 1] = settingRow(L.HINTS_OPTION, db.hints ~= false, function() db.hints = db.hints == false end)
 	rows[#rows + 1] = settingRow(L.TOAST_OPTION, db.toast, function() db.toast = not db.toast end)
