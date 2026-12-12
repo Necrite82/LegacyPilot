@@ -101,7 +101,10 @@ function Week:OnQuestTurnedIn(questID)
 	if questID == SHOW_ME_THE_MONEY then return end
 	local ok, guid = pcall(UnitGUID, "npc")
 	if not ok or type(guid) ~= "string" then return end
-	local npcID = tonumber((select(6, strsplit("-", guid))))
+	-- the game can hand out the GUID as a secret value, which cannot be split
+	if issecretvalue and issecretvalue(guid) then return end
+	local split, _, _, _, _, _, id = pcall(strsplit, "-", guid)
+	local npcID = split and tonumber(id)
 	if npcID == PIX_XIZZIX then
 		ns.db.learnedWeeklies[questID] = true
 	end

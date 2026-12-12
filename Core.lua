@@ -141,6 +141,15 @@ SlashCmdList.LEGACYPILOT = function(msg)
 		ns.Tracker:Reset()
 	elseif msg == "minimap" then
 		ns:ToggleMinimapButton()
+	elseif ns.UI.Pages[msg] then
+		local page = ns.UI.Pages[msg]
+		if page == "settings" then
+			ns.UI:OpenArea(ns.UI.area or "now")
+			ns.UI.settings = true
+			ns.UI:Update()
+		else
+			ns.UI:OpenArea(page[1], page[2])
+		end
 	elseif msg == "announce" then
 		ns.db.announce = not ns.db.announce
 		ns.Print(L.ANNOUNCE .. ": " .. (ns.db.announce and L.ON or L.OFF))

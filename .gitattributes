@@ -7,3 +7,4 @@ Media/LegacyPilot.png export-ignore
 README.en.md export-ignore
 DATA_SOURCES.md export-ignore
 docs export-ignore
+tests export-ignore

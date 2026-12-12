@@ -98,7 +98,7 @@ local L = {
 	ON             = "on",
 	OFF            = "off",
 	ANNOUNCE_MSG   = "[LegacyPilot] %s done (+%d) - now %d/%d Legacy points",
-	HELP           = "/lp - toggle window, /lp map - exploration map of your zone, /lp announce - guild message on/off, /lp hints - zone hints on/off, /lp minimap - minimap button on/off, /lp tracker - tracker on/off (/lp tracker reset puts it back), /lp toast - toast on/off, /lp test - show a test toast",
+	HELP           = "/lp - toggle window, /lp map - exploration map of your zone, /lp announce - guild message on/off, /lp hints - zone hints on/off, /lp minimap - minimap button on/off, /lp tracker - tracker on/off (/lp tracker reset puts it back), /lp toast - toast on/off, /lp test - show a test toast, /lp now, open, done, explore, week, raids, alts, guild, settings - open that page",
 	TRACKER        = "Tracker",
 	GUILD_ALTS     = "alts: %s",
 	TRACK_AREAS    = "%d areas left",
@@ -109,6 +109,23 @@ local L = {
 	WEEK_RESET_TIP = "Weekly reset",
 	MINIMAP_HINT   = "Left-click: open\nRight-click: guild message on/off\nDrag: move",
 	DATE           = "%Y-%m-%d",
+	AREA_NOW       = "Now",
+	AREA_CHALLENGES = "Challenges",
+	AREA_PEOPLE    = "Alts & guild",
+	ZONES          = "Zones",
+	OPEN_MAP_HERE  = "Map of this zone",
+	ALMOST_DONE    = "Almost done",
+	NOW_EMPTY      = "Star challenges to keep them here.",
+	NOW_EMPTY_SUB  = "The star sits on the right of each challenge.",
+	SETTINGS       = "Settings",
+	LAYOUT         = "Window layout",
+	LAYOUT_WOW     = "Blizzard frame with tabs",
+	LAYOUT_CLASSIC = "Classic ink and brass",
+	SPEND          = "%d free - spend",
+	TEST_TOAST     = "Show a test toast",
+	TRACKER_RESET  = "Put the tracker back",
+	CLICK_TOGGLE   = "click to switch",
+	CLICK_RUN      = "click",
 }
 
 if GetLocale() == "deDE" then
@@ -209,7 +226,7 @@ if GetLocale() == "deDE" then
 	L.ON           = "an"
 	L.OFF          = "aus"
 	L.ANNOUNCE_MSG = "[LegacyPilot] %s geschafft (+%d) - jetzt %d/%d Legacy-Punkte"
-	L.HELP         = "/lp - Fenster an/aus, /lp map - Erkundungskarte deiner Zone, /lp announce - Gildenmeldung an/aus, /lp hints - Zonen-Hinweise an/aus, /lp minimap - Minimap-Button an/aus, /lp tracker - Tracker an/aus (/lp tracker reset setzt ihn zurück), /lp toast - Toast an/aus, /lp test - Test-Toast zeigen"
+	L.HELP         = "/lp - Fenster an/aus, /lp map - Erkundungskarte deiner Zone, /lp announce - Gildenmeldung an/aus, /lp hints - Zonen-Hinweise an/aus, /lp minimap - Minimap-Button an/aus, /lp tracker - Tracker an/aus (/lp tracker reset setzt ihn zurück), /lp toast - Toast an/aus, /lp test - Test-Toast zeigen, /lp jetzt, offen, erledigt, erkunden, woche, raids, twinks, gilde, einstellungen - Seite öffnen"
 	L.TRACKER      = "Tracker"
 	L.GUILD_ALTS   = "Twinks: %s"
 	L.TRACK_AREAS  = "noch %d Gebiete"
@@ -220,6 +237,23 @@ if GetLocale() == "deDE" then
 	L.WEEK_RESET_TIP = "Wochen-Reset"
 	L.MINIMAP_HINT = "Linksklick: öffnen\nRechtsklick: Gildenmeldung an/aus\nZiehen: verschieben"
 	L.DATE         = "%d.%m.%Y"
+	L.AREA_NOW     = "Jetzt"
+	L.AREA_CHALLENGES = "Herausforderungen"
+	L.AREA_PEOPLE  = "Twinks & Gilde"
+	L.ZONES        = "Gebiete"
+	L.OPEN_MAP_HERE = "Karte dieser Zone"
+	L.ALMOST_DONE  = "Fast geschafft"
+	L.NOW_EMPTY    = "Markiere Herausforderungen mit dem Stern, dann stehen sie hier."
+	L.NOW_EMPTY_SUB = "Der Stern sitzt rechts an jeder Herausforderung."
+	L.SETTINGS     = "Einstellungen"
+	L.LAYOUT       = "Fensterlayout"
+	L.LAYOUT_WOW   = "Blizzard-Rahmen mit Reitern"
+	L.LAYOUT_CLASSIC = "Klassisch: Tinte und Messing"
+	L.SPEND        = "%d frei – ausgeben"
+	L.TEST_TOAST   = "Test-Toast zeigen"
+	L.TRACKER_RESET = "Tracker zurücksetzen"
+	L.CLICK_TOGGLE = "Klick zum Umschalten"
+	L.CLICK_RUN    = "Klick"
 end
 
 ns.L = L

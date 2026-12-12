@@ -29,6 +29,12 @@ The result is a clear answer to **what to do next**, right when you log in and f
 
 ## Features
 
+**Window (2.0)**
+- Blizzard frame with five tabs below the window: **Now** (next step, favorites, "Almost done" from 75 %), **Challenges** (Open, Done), **Explore** (every zone with open areas, a click opens the map), **Week** (This week, Raid IDs) and **Alts & guild**
+- Settings behind the gear, all by click; the ink and brass window stays as "classic"
+- Free Legacy points show "X free - spend" and open Blizzard's Legacy window
+- `/lp now`, `open`, `done`, `explore`, `week`, `raids`, `alts`, `guild`, `settings` open a page directly
+
 **Points and rewards**
 - Legacy points with an explanation: collected for the whole account, spent per character
 - **Reward track** with every reward as an icon, real item and mount tooltips, ctrl-click to preview

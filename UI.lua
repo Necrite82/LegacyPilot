@@ -84,7 +84,7 @@ local function isOpen(key)
 	if searching then return true end
 	local value = ns.db.expanded[key]
 	if value == nil then
-		return key == FAVORITES or key:sub(1, 5) == "week:" or key:sub(1, 7) == "people:"
+		return key == FAVORITES or key:sub(1, 5) == "week:" or key:sub(1, 7) == "people:" or key:sub(1, 4) == "now:"
 	end
 	return value
 end
@@ -323,6 +323,10 @@ end
 local function onRowClick(row)
 	local data = row.data
 	if not data then return end
+	if data.onClick then
+		data.onClick()
+		return
+	end
 
 	if data.kind == "header" then
 		if not searching then
@@ -721,6 +725,7 @@ end
 local function buildHeader()
 	-- account: one big number, and in plain words what it is
 	local account = CreateFrame("Frame", nil, frame)
+	frame.account = account
 	account:SetSize(170, 54)
 	account:SetPoint("TOPLEFT", 22, -56)
 	account:EnableMouse(true)
@@ -797,6 +802,7 @@ local function buildHeader()
 	local rule = line(frame, 0.35)
 	rule:SetPoint("TOPLEFT", 22, -182)
 	rule:SetPoint("TOPRIGHT", -18, -182)
+	frame.rule = rule
 end
 
 local function build()
@@ -822,6 +828,7 @@ local function build()
 	tinsert(UISpecialFrames, "LegacyPilotFrame")
 
 	local bg = frame:CreateTexture(nil, "BACKGROUND")
+	frame.classic = { bg }
 	bg:SetAllPoints()
 	bg:SetColorTexture(INK[1], INK[2], INK[3], INK[4])
 
@@ -832,12 +839,14 @@ local function build()
 	local left, right = line(frame, 0.55), line(frame, 0.55)
 	left:SetPoint("TOPLEFT"); left:SetPoint("BOTTOMLEFT"); left:SetWidth(1)
 	right:SetPoint("TOPRIGHT"); right:SetPoint("BOTTOMRIGHT"); right:SetWidth(1)
+	for _, t in ipairs({ top, bottom, left, right }) do table.insert(frame.classic, t) end
 
 	-- the spine: thick brass edge on the left, like the back of a book
 	local spine = line(frame, 0.9)
 	spine:SetPoint("TOPLEFT")
 	spine:SetPoint("BOTTOMLEFT")
 	spine:SetWidth(4)
+	table.insert(frame.classic, spine)
 
 	local mark = diamond(frame, 9)
 	mark:SetPoint("TOPLEFT", 22, -24)
@@ -846,6 +855,8 @@ local function build()
 	frame.title = text(frame, 22, BRASS, TITLE_FONT)
 	frame.title:SetPoint("LEFT", mark, "RIGHT", 10, -1)
 	frame.title:SetText("LegacyPilot")
+	table.insert(frame.classic, mark)
+	table.insert(frame.classic, frame.title)
 
 	local close = CreateFrame("Button", nil, frame)
 	close:SetSize(24, 24)
@@ -856,6 +867,7 @@ local function build()
 	close:SetScript("OnEnter", function(self) self.label:SetTextColor(TEXT[1], TEXT[2], TEXT[3]) end)
 	close:SetScript("OnLeave", function(self) self.label:SetTextColor(MUTED[1], MUTED[2], MUTED[3]) end)
 	close:SetScript("OnClick", function() frame:Hide() end)
+	table.insert(frame.classic, close)
 
 	buildHeader()
 	buildTabs()
@@ -897,8 +909,10 @@ local function build()
 	-- quick way into the zone map, opens on the zone you're in
 	local explore = ns.CreateButton(frame, L.EXPLORE, function() ns.MapView:OpenHere() end, { primary = true })
 	explore:SetPoint("BOTTOM", 0, 10)
+	frame.explore = explore
 
 	local version = text(frame, 10, MUTED)
+	frame.version = version
 	version:SetPoint("BOTTOMRIGHT", -28, 14)
 	local getMeta = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
 	version:SetText("v" .. (getMeta(addonName, "Version") or "?"))
@@ -923,6 +937,7 @@ local function build()
 	end)
 
 	restorePosition()
+	UI:ApplyLayout()
 end
 
 ----------------------------------------------------------------------
@@ -1190,6 +1205,393 @@ local function weekRows()
 	return rows, openCount
 end
 
+----------------------------------------------------------------------
+-- Blizzard layout: the same lists, in Blizzard's frame. Five tabs below
+-- the window, the pages of a tab as red buttons in the header, settings
+-- behind the gear. The ink and brass window stays as "classic".
+----------------------------------------------------------------------
+
+local AREAS = {
+	{ key = "now", label = "AREA_NOW" },
+	{ key = "challenges", label = "AREA_CHALLENGES", subs = { { "open", "TAB_OPEN" }, { "done", "TAB_DONE" } } },
+	{ key = "explore", label = "EXPLORE", subs = { { "zones", "ZONES" } } },
+	{ key = "week", label = "TAB_WEEK", subs = { { "now", "THIS_WEEK" }, { "raids", "RAID_IDS" } } },
+	{ key = "people", label = "AREA_PEOPLE", subs = { { "alts", "YOUR_ALTS" }, { "guild", "GUILD_BOARD" } } },
+}
+local WOW_WIDTH = 560
+
+-- /lp <word>: German and English names of the pages
+UI.Pages = {
+	now = { "now" }, jetzt = { "now" },
+	open = { "challenges", "open" }, offen = { "challenges", "open" },
+	done = { "challenges", "done" }, erledigt = { "challenges", "done" },
+	explore = { "explore" }, erkunden = { "explore" }, zones = { "explore" }, gebiete = { "explore" },
+	week = { "week", "now" }, woche = { "week", "now" }, raids = { "week", "raids" },
+	alts = { "people", "alts" }, twinks = { "people", "alts" }, guild = { "people", "guild" }, gilde = { "people", "guild" },
+	settings = "settings", einstellungen = "settings", options = "settings",
+}
+
+local function wowLayout()
+	return ns.db.layout ~= "classic"
+end
+
+local function areaOf(key)
+	for _, area in ipairs(AREAS) do
+		if area.key == key then return area end
+	end
+	return AREAS[1]
+end
+
+local function subOf(area)
+	if not area.subs then return end
+	UI.subs = UI.subs or {}
+	local current = UI.subs[area.key]
+	for _, sub in ipairs(area.subs) do
+		if sub[1] == current then return current end
+	end
+	return area.subs[1][1]
+end
+
+function UI:OpenArea(key, sub)
+	UI.area = key
+	UI.settings = nil
+	if sub then
+		UI.subs = UI.subs or {}
+		UI.subs[key] = sub
+	end
+	if not frame then build() end
+	frame:Show()
+	UI:Update()
+end
+
+local function headerButton(i)
+	frame.headerButtons = frame.headerButtons or {}
+	local b = frame.headerButtons[i]
+	if not b then
+		b = ns.CreateButton(frame, "", function(self) if self.run then self.run() end end)
+		frame.headerButtons[i] = b
+	end
+	return b
+end
+
+local function buildWowFrame()
+	if frame.rock then return end
+	frame.rock = frame:CreateTexture(nil, "BACKGROUND", nil, -7)
+	frame.rock:SetTexture("Interface\\FrameGeneral\\UI-Background-Rock", "REPEAT", "REPEAT")
+	frame.rock:SetHorizTile(true)
+	frame.rock:SetVertTile(true)
+	frame.rock:SetPoint("TOPLEFT", 2, 20)
+	frame.rock:SetPoint("BOTTOMRIGHT", -2, 2)
+	frame.metal = CreateFrame("Frame", nil, frame)
+	frame.metal:SetPoint("TOPLEFT", 0, 22)
+	frame.metal:SetPoint("BOTTOMRIGHT", 0, 0)
+	frame.metal:SetFrameLevel(frame:GetFrameLevel() + 40)
+	if NineSliceUtil and NineSliceUtil.ApplyLayoutByName then
+		pcall(NineSliceUtil.ApplyLayoutByName, frame.metal, "ButtonFrameTemplateNoPortrait")
+	end
+	local title = frame.metal:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	title:SetPoint("TOP", 0, -5)
+	title:SetText("LegacyPilot")
+	-- the title bar sits above the window itself: dragging it moves the window
+	local titleBar = CreateFrame("Frame", nil, frame.metal)
+	titleBar:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 22)
+	titleBar:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -26, 22)
+	titleBar:SetHeight(22)
+	titleBar:EnableMouse(true)
+	titleBar:RegisterForDrag("LeftButton")
+	titleBar:SetScript("OnDragStart", function() frame:StartMoving() end)
+	titleBar:SetScript("OnDragStop", function()
+		frame:StopMovingOrSizing()
+		savePosition()
+	end)
+	frame.titleBar = titleBar
+	local ok, close = pcall(CreateFrame, "Button", nil, frame.metal, "UIPanelCloseButton")
+	if ok and close then
+		close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 3, 24)
+		close:SetScript("OnClick", function() frame:Hide() end)
+	end
+
+	frame.areaTabs = {}
+	for i, area in ipairs(AREAS) do
+		local made, tab = pcall(CreateFrame, "Button", "LegacyPilotAreaTab" .. i, frame, "PanelTabButtonTemplate")
+		if not made or not tab then
+			tab = ns.CreateButton(frame, "", nil)
+			tab.fallback = true
+		end
+		tab.area = area.key
+		tab:SetScript("OnClick", function() UI:OpenArea(area.key) end)
+		frame.areaTabs[i] = tab
+	end
+
+	frame.gear = CreateFrame("Button", nil, frame)
+	frame.gear:SetSize(24, 24)
+	frame.gear:SetPoint("TOPRIGHT", -14, -8)
+	frame.gear:SetNormalTexture("Interface\\Icons\\INV_Misc_Gear_01")
+	frame.gear:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	frame.gear:SetScript("OnClick", function()
+		UI.settings = not UI.settings or nil
+		UI:Update()
+	end)
+	frame.gear:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+		GameTooltip:AddLine(L.SETTINGS)
+		GameTooltip:Show()
+	end)
+	frame.gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+	-- free points, right where you see them: opens Blizzard's Legacy window
+	frame.spend = ns.CreateButton(frame, "", function()
+		if ToggleLegacySystemUI then ToggleLegacySystemUI() end
+	end, { primary = true, small = true })
+end
+
+-- where everything sits: classic numbers first, Blizzard layout second
+local PLACES = {
+	account = { -56, -8 }, char = { -56, -8 }, track = { -112, -62 }, nextReward = { -162, -108 },
+	search = { -226, -160 }, list = { -256, -186 },
+}
+
+function UI:ApplyLayout()
+	if not frame then return end
+	local wow = wowLayout()
+	if frame.wow == wow then return end
+	frame.wow = wow
+	if wow then buildWowFrame() end
+	ns.SetWow(wow)
+	local i = wow and 2 or 1
+	for _, t in ipairs(frame.classic) do t:SetShown(not wow) end
+	frame.rule:SetShown(not wow)
+	frame.announce:SetShown(not wow)
+	for _, tab in pairs(frame.tabs) do tab:SetShown(not wow) end
+	if frame.rock then
+		frame.rock:SetShown(wow)
+		frame.metal:SetShown(wow)
+		frame.gear:SetShown(wow)
+		frame.spend:SetShown(false)
+		for _, tab in ipairs(frame.areaTabs) do tab:SetShown(wow) end
+	end
+	frame.headerGap = nil
+	if frame.headerButtons and not wow then
+		for _, b in ipairs(frame.headerButtons) do b:Hide() end
+	end
+
+	frame.account:ClearAllPoints()
+	frame.account:SetPoint("TOPLEFT", wow and 16 or 22, PLACES.account[i])
+	frame.char:ClearAllPoints()
+	frame.char:SetPoint("TOPRIGHT", wow and -48 or -22, PLACES.char[i])
+	frame.track:ClearAllPoints()
+	frame.track:SetPoint("TOPLEFT", 26, PLACES.track[i])
+	frame.track:SetPoint("TOPRIGHT", -26, PLACES.track[i])
+	frame.nextReward:ClearAllPoints()
+	frame.nextReward:SetPoint("TOPLEFT", 22, PLACES.nextReward[i])
+	frame.nextReward:SetPoint("RIGHT", -22, 0)
+	frame.search:ClearAllPoints()
+	frame.search:SetPoint("TOPLEFT", 22, PLACES.search[i])
+	frame.search:SetPoint("TOPRIGHT", -22, PLACES.search[i])
+	frame.scrollBox:ClearAllPoints()
+	frame.scrollBox:SetPoint("TOPLEFT", 16, PLACES.list[i])
+	frame.scrollBox:SetPoint("BOTTOMRIGHT", -26, 44)
+	frame:SetClampRectInsets(0, 0, wow and 22 or 0, wow and -32 or 0)
+	if wow and frame:GetWidth() < WOW_WIDTH then frame:SetWidth(WOW_WIDTH) end
+	if frame:IsShown() then updateTrack() end
+end
+
+local function renderChrome(counts)
+	local area = areaOf(UI.area or "now")
+	local x = 12
+	for _, tab in ipairs(frame.areaTabs) do
+		local def = areaOf(tab.area)
+		local label = L[def.label]
+		if counts[tab.area] and counts[tab.area] > 0 then label = label .. " " .. counts[tab.area] end
+		if tab.fallback then tab:SetLabel(label) else tab:SetText(label) end
+		if not tab.fallback and PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, tab, 0) end
+		tab:ClearAllPoints()
+		tab:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", x, 2)
+		local on = not UI.settings and tab.area == area.key
+		if tab.fallback then ns.RedButton(tab, true, on)
+		elseif on and PanelTemplates_SelectTab then pcall(PanelTemplates_SelectTab, tab)
+		elseif PanelTemplates_DeselectTab then pcall(PanelTemplates_DeselectTab, tab) end
+		x = x + (tab:GetWidth() or 100) - 2
+	end
+
+	for _, b in ipairs(frame.headerButtons or {}) do b:Hide() end
+	local list = {}
+	if not UI.settings and area.subs and #area.subs > 1 then
+		local current = subOf(area)
+		for _, sub in ipairs(area.subs) do
+			local label = L[sub[2]]
+			if counts[area.key .. ":" .. sub[1]] then label = label .. "  " .. counts[area.key .. ":" .. sub[1]] end
+			list[#list + 1] = { label = label, on = sub[1] == current, run = function() UI:OpenArea(area.key, sub[1]) end }
+		end
+	end
+	if area.key == "explore" and not UI.settings then
+		list[#list + 1] = { label = L.OPEN_MAP_HERE, run = function() ns.MapView:OpenHere() end }
+	end
+	local bx = 16
+	for i, entry in ipairs(list) do
+		local b = headerButton(i)
+		b.run = entry.run
+		b:SetLabel(entry.label)
+		b:ClearAllPoints()
+		b:SetPoint("TOPLEFT", bx, -132)
+		bx = bx + b:GetWidth() + 4
+		ns.RedButton(b, true, entry.on)
+		b:Show()
+	end
+
+	local _, free = ns.Data:GetCharacterPoints()
+	free = free or 0
+	frame.spend:SetShown(free > 0)
+	-- no page buttons and nothing to spend: the search and the list move up
+	local gap = (#list > 0 or free > 0) and 0 or 28
+	if frame.headerGap ~= gap then
+		frame.headerGap = gap
+		frame.search:ClearAllPoints()
+		frame.search:SetPoint("TOPLEFT", 22, PLACES.search[2] + gap)
+		frame.search:SetPoint("TOPRIGHT", -22, PLACES.search[2] + gap)
+		frame.scrollBox:ClearAllPoints()
+		frame.scrollBox:SetPoint("TOPLEFT", 16, PLACES.list[2] + gap)
+		frame.scrollBox:SetPoint("BOTTOMRIGHT", -26, 44)
+	end
+	if free > 0 then
+		frame.spend:SetLabel(L.SPEND:format(free))
+		frame.spend:ClearAllPoints()
+		frame.spend:SetPoint("TOPRIGHT", -16, -132)
+	end
+	frame.explore:SetShown(area.key ~= "explore" or UI.settings)
+end
+
+-- keeps only the sections (header plus rows) whose key is listed
+local function sections(rows, keep)
+	local out, on = {}, false
+	for _, row in ipairs(rows) do
+		if row.kind == "header" then on = keep[row.key] or false end
+		if on then out[#out + 1] = row end
+	end
+	return out
+end
+
+local function zoneRows(query)
+	local list = {}
+	for _, zone in pairs(ns.Explore:ZoneIndex()) do
+		if not query or matches(query, zone.name) then list[#list + 1] = zone end
+	end
+	table.sort(list, function(a, b)
+		if (a.open > 0) ~= (b.open > 0) then return a.open > 0 end
+		return a.name < b.name
+	end)
+	local here = ns.Explore:CurrentZone()
+	local rows, open = {}, 0
+	for _, zone in ipairs(list) do
+		if zone.open > 0 then open = open + 1 end
+		rows[#rows + 1] = {
+			kind = "task",
+			name = zone.name .. (zone.map == here and ("  |cffb8975a" .. L.MAP_HERE .. "|r") or ""),
+			sub = zone.title,
+			right = zone.open > 0 and L.MAP_OPEN_COUNT:format(zone.open) or L.MAP_DONE_SHORT,
+			done = zone.open == 0,
+			onClick = function() ns.MapView:OpenZone(zone.map) end,
+		}
+	end
+	return rows, open
+end
+
+local function settingRow(name, on, toggle)
+	return {
+		kind = "task", name = name, sub = L.CLICK_TOGGLE,
+		right = on and L.ON or L.OFF, done = not on,
+		onClick = function() toggle(); UI:Update() end,
+	}
+end
+
+local function settingsRows()
+	local db = ns.db
+	local rows = { { kind = "header", key = "settings", name = L.SETTINGS } }
+	rows[#rows + 1] = settingRow(L.ANNOUNCE, db.announce, function() db.announce = not db.announce end)
+	rows[#rows + 1] = settingRow(L.HINTS_OPTION, db.hints ~= false, function() db.hints = db.hints == false end)
+	rows[#rows + 1] = settingRow(L.TOAST_OPTION, db.toast, function() db.toast = not db.toast end)
+	rows[#rows + 1] = settingRow(L.TRACKER, not db.tracker.hide, function() ns.Tracker:Toggle() end)
+	rows[#rows + 1] = settingRow("Minimap", not (db.minimap and db.minimap.hide), function() ns:ToggleMinimapButton() end)
+	rows[#rows + 1] = {
+		kind = "task", name = L.LAYOUT, sub = L.CLICK_TOGGLE, right = wowLayout() and L.LAYOUT_WOW or L.LAYOUT_CLASSIC,
+		onClick = function()
+			db.layout = wowLayout() and "classic" or "wow"
+			UI.settings = nil
+			UI:ApplyLayout()
+			UI:Update()
+		end,
+	}
+	rows[#rows + 1] = { kind = "task", name = L.TEST_TOAST, sub = L.CLICK_RUN, onClick = function()
+		local saved = db.toast
+		db.toast = true
+		ns:ShowToast(L.TOAST_SAMPLE, 2)
+		db.toast = saved
+	end }
+	rows[#rows + 1] = { kind = "task", name = L.TRACKER_RESET, sub = L.CLICK_RUN, onClick = function() ns.Tracker:Reset() end }
+	return rows
+end
+
+-- Jetzt: the next step, starred challenges and what is nearly done
+local function nowRows(open)
+	local rows = {}
+	local card = not searching and nextStep(open)
+	if card then
+		rows[1] = card
+		addDetails(rows, card)
+	end
+	local favs, almost, points = {}, {}, 0
+	for _, challenge in ipairs(open) do
+		if ns.db.favorites[challenge.id] then
+			favs[#favs + 1] = copy(challenge)
+			points = points + challenge.points
+		elseif challenge.need and challenge.need > 0 and challenge.have / challenge.need >= 0.75 then
+			almost[#almost + 1] = copy(challenge)
+		end
+	end
+	if #favs > 0 then
+		rows[#rows + 1] = { kind = "header", key = FAVORITES, name = L.FAVORITES, count = #favs, points = points }
+		if isOpen(FAVORITES) then
+			for _, c in ipairs(favs) do rows[#rows + 1] = c; addDetails(rows, c) end
+		end
+	else
+		rows[#rows + 1] = { kind = "task", name = L.NOW_EMPTY, sub = L.NOW_EMPTY_SUB, dim = true, color = MUTED, markColor = MUTED }
+	end
+	if #almost > 0 then
+		rows[#rows + 1] = { kind = "header", key = "now:almost", name = L.ALMOST_DONE, count = #almost }
+		if isOpen("now:almost") then
+			for _, c in ipairs(almost) do rows[#rows + 1] = c; addDetails(rows, c) end
+		end
+	end
+	return rows
+end
+
+local function wowRows(open, done, chars, query)
+	local area = UI.area or "now"
+	local sub = subOf(areaOf(area))
+	local week, weekOpen = weekRows()
+	local zones, zonesOpen = zoneRows(query)
+	local people = peopleRows(chars, query)
+	local counts = {
+		now = 0, challenges = #open, explore = zonesOpen, week = weekOpen,
+		["challenges:open"] = #open, ["challenges:done"] = #done,
+	}
+	renderChrome(counts)
+	if UI.settings then return settingsRows(), false end
+	if area == "challenges" then
+		if sub == "done" then return grouped(done, false), #done == 0 end
+		return grouped(open, false), #open == 0
+	elseif area == "explore" then
+		return zones, #zones == 0
+	elseif area == "week" then
+		if sub == "raids" then return sections(week, { ["week:raids"] = true }), false end
+		return sections(week, { ["week:now"] = true, ["week:alts"] = true }), false
+	elseif area == "people" then
+		if sub == "guild" then return sections(people, { ["people:guild"] = true }), false end
+		return sections(people, { ["people:alts"] = true }), false
+	end
+	return nowRows(open), false
+end
+
 function UI:Update()
 	if not frame or not frame:IsShown() then return end
 
@@ -1224,6 +1626,15 @@ function UI:Update()
 			if matches(query, row.char.name) then hits[#hits + 1] = row end
 		end
 		chars = hits
+	end
+
+	if frame.wow then
+		detailsShown = false
+		local rows, empty = wowRows(open, done, chars, searching and query or nil)
+		frame.scrollBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
+		frame.empty:SetText(searching and L.NO_MATCH or L.NOTHING_OPEN)
+		frame.empty:SetShown(empty)
+		return
 	end
 
 	local week, weekOpen = weekRows()
