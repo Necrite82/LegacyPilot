@@ -23,6 +23,7 @@ local FAVORITES = "__favorites"
 
 local frame
 local currentTab = "open"
+local wowLayout -- defined further down
 local searching = false
 
 local function text(parent, size, color, font)
@@ -55,6 +56,7 @@ local function paint(tex, color, alpha)
 end
 
 local function classColor(classFile)
+	if not classFile then return TEXT end
 	local c = C_ClassColor and C_ClassColor.GetClassColor(classFile)
 	if c then return { c.r, c.g, c.b } end
 	c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile]
@@ -387,7 +389,7 @@ local function createRow(row)
 	row.accent:SetPoint("BOTTOMLEFT", 0, 4)
 	row.tag = text(row, 9.5, PATINA)
 	row.tag:SetPoint("TOPLEFT", 22, -7)
-	row.tag:SetText(L.NEXT_STEP:upper())
+	row.tag:SetText(ns.Upper(L.NEXT_STEP))
 	row.cardMap = ns.CreateButton(row, L.OPEN_MAP, function(self)
 		local zone = self:GetParent().data.zone
 		if zone then ns.MapView:OpenZone(zone.map) end
@@ -410,7 +412,7 @@ local function createRow(row)
 	end, { small = true, primary = true })
 	row.mapLink:SetPoint("LEFT", 42, 0)
 	row.legacyLink = ns.CreateButton(row, L.OPEN_LEGACY, function(self)
-		if ShowLegacyChallenge then ShowLegacyChallenge(self:GetParent().data.id) end
+		if ShowLegacyChallenge and not ns.Blocked() then ShowLegacyChallenge(self:GetParent().data.id) end
 	end, { small = true })
 
 	row.sep = line(row, 0.12)
@@ -454,7 +456,7 @@ local function initHeader(row, data)
 	row.title:SetPoint("RIGHT", -80, 0)
 	local count = data.count and ("   |cff86837e" .. data.count .. "|r") or ""
 	local sign = data.fixed and "" or (open and "-  " or "+  ")
-	row.title:SetText(sign .. data.name:upper() .. count)
+	row.title:SetText(sign .. ns.Upper(data.name) .. count)
 	local c = data.key == FAVORITES and PATINA or BRASS
 	row.title:SetTextColor(c[1], c[2], c[3])
 
@@ -610,12 +612,12 @@ local function initRow(row, data)
 		row.right:SetFont(BODY_FONT, 13, "")
 		paint(row.mark, PATINA)
 		if data.zone then
-			row.tag:SetText(L.HERE_TAG:format(data.zone.name):upper())
+			row.tag:SetText(ns.Upper(L.HERE_TAG:format(data.zone.name)))
 			row.sub:SetText(L.HERE_SUB:format(data.zone.open))
 			row.cardMap:Show()
 			row.right:Hide()
 		else
-			row.tag:SetText(L.NEXT_STEP:upper())
+			row.tag:SetText(ns.Upper(L.NEXT_STEP))
 			row.sub:SetText(data.need and L.NEXT_SUB:format(data.need - data.have) or (data.category or data.group or ""))
 		end
 	elseif data.kind == "challenge" then
@@ -645,6 +647,7 @@ local function buildTabs()
 		paint(tab.underline, PATINA)
 		tab:SetScript("OnClick", function()
 			currentTab = key
+			UI.settings = nil
 			UI:Update()
 		end)
 
@@ -736,7 +739,7 @@ local function buildHeader()
 
 	local label = text(account, 10, MUTED)
 	label:SetPoint("TOPLEFT")
-	label:SetText(L.POINTS_LABEL:upper())
+	label:SetText(ns.Upper(L.POINTS_LABEL))
 
 	frame.points = text(account, 36, BRASS, TITLE_FONT)
 	frame.points:SetPoint("TOPLEFT", label, "BOTTOMLEFT", -1, -2)
@@ -753,7 +756,7 @@ local function buildHeader()
 	char:SetScript("OnEnter", characterTooltip)
 	char:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	char:SetScript("OnClick", function()
-		if ToggleLegacySystemUI then ToggleLegacySystemUI() end
+		if ToggleLegacySystemUI and not ns.Blocked() then ToggleLegacySystemUI() end
 	end)
 	frame.char = char
 
@@ -1043,7 +1046,7 @@ end
 local function matches(query, ...)
 	for i = 1, select("#", ...) do
 		local value = select(i, ...)
-		if value and value:lower():find(query, 1, true) then return true end
+		if value and ns.Lower(value):find(query, 1, true) then return true end
 	end
 	return false
 end
@@ -1096,7 +1099,13 @@ local function peopleRows(chars, query)
 		for _, c in ipairs(chars) do rows[#rows + 1] = c end
 	end
 
-	if not IsInGuild() then return rows end
+	if not IsInGuild() then
+		if wowLayout() then
+			rows[#rows + 1] = { kind = "header", key = "people:guild", name = L.GUILD_BOARD }
+			rows[#rows + 1] = { kind = "task", name = L.NO_GUILD, dim = true, color = MUTED, markColor = MUTED }
+		end
+		return rows
+	end
 
 	local board = ns.Guild:GetBoard()
 	local items = {}
@@ -1233,7 +1242,7 @@ UI.Pages = {
 	settings = "settings", einstellungen = "settings", options = "settings",
 }
 
-local function wowLayout()
+function wowLayout()
 	return ns.db.layout ~= "classic"
 end
 
@@ -1257,6 +1266,8 @@ end
 function UI:OpenArea(key, sub)
 	UI.area = key
 	UI.settings = nil
+	-- the classic window has four tabs for the same pages
+	currentTab = key == "week" and "week" or key == "people" and "chars" or key == "challenges" and sub == "done" and "done" or "open"
 	if sub then
 		UI.subs = UI.subs or {}
 		UI.subs[key] = sub
@@ -1343,7 +1354,7 @@ local function buildWowFrame()
 
 	-- free points, right where you see them: opens Blizzard's Legacy window
 	frame.spend = ns.CreateButton(frame, "", function()
-		if ToggleLegacySystemUI then ToggleLegacySystemUI() end
+		if ToggleLegacySystemUI and not ns.Blocked() then ToggleLegacySystemUI() end
 	end, { primary = true, small = true })
 end
 
@@ -1567,7 +1578,21 @@ local function nowRows(open)
 	return rows
 end
 
-local function wowRows(open, done, chars, query)
+-- headers stay when something below them matches
+local function searched(rows, query)
+	if not query then return rows, false end
+	local out, header = {}, nil
+	for _, row in ipairs(rows) do
+		if row.kind == "header" then header = row
+		elseif matches(query, row.name, row.sub) then
+			if header then out[#out + 1] = header; header = nil end
+			out[#out + 1] = row
+		end
+	end
+	return out, #out == 0
+end
+
+local function wowRows(open, done, chars, query, locked)
 	local area = UI.area or "now"
 	local sub = subOf(areaOf(area))
 	local week, weekOpen = weekRows()
@@ -1578,15 +1603,17 @@ local function wowRows(open, done, chars, query)
 		["challenges:open"] = #open, ["challenges:done"] = #done,
 	}
 	renderChrome(counts)
-	if UI.settings then return settingsRows(), false end
+	if UI.settings then return searched(settingsRows(), query) end
+	if locked and (area == "now" or area == "challenges") then return {}, true, L.LOCKED end
+	if area == "now" and query then return grouped(open, false), #open == 0 end -- looking for one: in all open ones
 	if area == "challenges" then
-		if sub == "done" then return grouped(done, false), #done == 0 end
+		if sub == "done" then return grouped(done, false), #done == 0, L.NOTHING_DONE end
 		return grouped(open, false), #open == 0
 	elseif area == "explore" then
 		return zones, #zones == 0
 	elseif area == "week" then
-		if sub == "raids" then return sections(week, { ["week:raids"] = true }), false end
-		return sections(week, { ["week:now"] = true, ["week:alts"] = true }), false
+		if sub == "raids" then return searched(sections(week, { ["week:raids"] = true }), query) end
+		return searched(sections(week, { ["week:now"] = true, ["week:alts"] = true }), query)
 	elseif area == "people" then
 		if sub == "guild" then return sections(people, { ["people:guild"] = true }), false end
 		return sections(people, { ["people:alts"] = true }), false
@@ -1597,20 +1624,21 @@ end
 function UI:Update()
 	if not frame or not frame:IsShown() then return end
 
-	if not ns.Data:IsUnlocked() then
+	local locked = not ns.Data:IsUnlocked()
+	if locked and not frame.wow then
 		frame.scrollBox:SetDataProvider(CreateDataProvider({}))
 		frame.empty:SetText(L.LOCKED)
 		frame.empty:Show()
 		return
 	end
 
-	updateSummary()
+	if not locked then updateSummary() end
 
-	local query = strtrim(frame.search:GetText() or ""):lower()
+	local query = ns.Lower(strtrim(frame.search:GetText() or ""))
 	searching = query ~= ""
 
 	local open, done = {}, {}
-	for _, challenge in ipairs(ns.Data:GetChallenges()) do
+	for _, challenge in ipairs(not locked and ns.Data:GetChallenges() or {}) do
 		challenge.kind = "challenge"
 		if not searching or matches(query, challenge.name, challenge.description, challenge.group, challenge.category) then
 			if challenge.done then
@@ -1632,9 +1660,9 @@ function UI:Update()
 
 	if frame.wow then
 		detailsShown = false
-		local rows, empty = wowRows(open, done, chars, searching and query or nil)
+		local rows, empty, why = wowRows(open, done, chars, searching and query or nil, locked)
 		frame.scrollBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
-		frame.empty:SetText(searching and L.NO_MATCH or L.NOTHING_OPEN)
+		frame.empty:SetText(why == L.LOCKED and why or searching and L.NO_MATCH or why or L.NOTHING_OPEN)
 		frame.empty:SetShown(empty)
 		return
 	end
@@ -1643,7 +1671,7 @@ function UI:Update()
 	local counts = { open = #open, done = #done, week = weekOpen, chars = #chars }
 	local labels = { open = L.TAB_OPEN, done = L.TAB_DONE, week = L.TAB_WEEK, chars = L.TAB_CHARS }
 	for key, tab in pairs(frame.tabs) do
-		local active = key == currentTab
+		local active = key == currentTab and not UI.settings
 		tab.label:SetText(labels[key] .. "  " .. counts[key])
 		local color = active and TEXT or MUTED
 		tab.label:SetTextColor(color[1], color[2], color[3])
@@ -1653,7 +1681,9 @@ function UI:Update()
 
 	detailsShown = false
 	local rows
-	if currentTab == "chars" then
+	if UI.settings then
+		rows = settingsRows()
+	elseif currentTab == "chars" then
 		rows = peopleRows(chars, searching and query or nil)
 	elseif currentTab == "week" then
 		rows = week
@@ -1677,9 +1707,15 @@ function UI:Update()
 	else
 		frame.empty:SetText(currentTab == "open" and L.NOTHING_OPEN or L.NOTHING_DONE)
 	end
-	frame.empty:SetShown(currentTab ~= "week" and currentTab ~= "chars" and counts[currentTab] == 0)
+	frame.empty:SetShown(not UI.settings and currentTab ~= "week" and currentTab ~= "chars" and counts[currentTab] == 0)
 
 	frame.announce.label:SetText(L.ANNOUNCE .. ": " .. (ns.db.announce and L.ON or L.OFF))
+end
+
+function UI:Open()
+	if not frame then build() end
+	frame:Show()
+	frame:Raise()
 end
 
 function UI:Toggle()

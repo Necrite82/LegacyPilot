@@ -1,3 +1,17 @@
+# 2.0.2
+
+- map: the marker you click stays where it is, it used to jump away from the area
+- map and tracker notice right away when you discover an area, also with the map open
+- map: a challenge without known places says so instead of "everything here is explored"
+- new accounts without Legacy points can use the window: explore, week, alts and settings work from the start
+- the search on the first page finds every open challenge, and it works on the week and settings pages
+- capital and small umlauts: "Nächster Schritt" is written correctly, "östliche" finds "Östliche Königreiche"
+- classic window: `/lp settings` opens the settings there too, so you can get back to Blizzard's look, and `/lp week`, `raids`, `done`, `alts` open their page
+- the toast waits until the fight is over
+- clicking the tracker or the toast no longer closes an open window
+- guild board: points earned in a dungeon or shortly after each other reach your guild now. Broken messages from others can't disturb the window any more
+- empty pages say why they are empty, buttons for Blizzard's windows say that they don't work in combat
+
 # 2.0.1
 
 - settings page: its header no longer shows a "+" and cannot be folded away, the list is always open

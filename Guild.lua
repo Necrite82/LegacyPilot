@@ -20,7 +20,8 @@ local FORGET_AFTER = 30 * 86400
 
 local lastAnswer = {}
 local lastBroadcast = 0
-local lastEarned
+local lastSent -- the points the guild knows about
+local greeted, retry
 
 local function version()
 	local getMeta = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
@@ -65,8 +66,19 @@ local function payload(kind)
 end
 
 local function send(kind, channel, target)
-	if not canSend() then return end
+	if not canSend() then return false end
 	pcall(C_ChatInfo.SendAddonMessage, PREFIX, payload(kind), channel, target)
+	return true
+end
+
+-- What others send ends up in our window: only real class names, and no colour codes or pictures in the version.
+local CLASSES = {
+	WARRIOR = true, PALADIN = true, HUNTER = true, ROGUE = true, PRIEST = true,
+	SHAMAN = true, MAGE = true, WARLOCK = true, DRUID = true,
+}
+local function clean(classFile, ver)
+	ver = type(ver) == "string" and ver:match("^[%w%.%-]+$") and ver:sub(1, 16) or nil
+	return CLASSES[classFile or ""] and classFile or nil, ver
 end
 
 -- our own entry, so you see yourself in the list without any messages
@@ -86,14 +98,18 @@ function Guild:Init()
 	for _, list in pairs(ns.db.guild) do
 		for name, entry in pairs(list) do
 			if now - (entry.seen or 0) > FORGET_AFTER then list[name] = nil end
+			entry.class, entry.version = clean(entry.class, entry.version)
 		end
 	end
 
 	-- wait until the guild roster is there, then say hello
 	C_Timer.After(12, function()
+		greeted = true
+		if send("H", "GUILD") then
+			lastSent = ns.Data:GetAccountPoints()
+			lastBroadcast = GetTime()
+		end
 		self:UpdateSelf()
-		send("H", "GUILD")
-		lastBroadcast = GetTime()
 	end)
 end
 
@@ -102,12 +118,18 @@ function Guild:UpdateSelf()
 	local _, classFile = UnitClass("player")
 	remember(UnitName("player"), earned, total, classFile, version(), accountTag())
 
-	-- points went up: let the others know, but not more than once a minute
-	if lastEarned and earned ~= lastEarned and GetTime() - lastBroadcast > 60 then
-		send("D", "GUILD")
-		lastBroadcast = GetTime()
+	-- points went up: let the others know, but not more than once a minute. In a dungeon nothing can be sent;
+	-- whatever did not go out is tried again until it did.
+	if not greeted or earned == lastSent or not IsInGuild() then return end
+	if GetTime() - lastBroadcast > 60 and send("D", "GUILD") then
+		lastSent, lastBroadcast = earned, GetTime()
+	elseif not retry then
+		retry = true
+		C_Timer.After(65, function()
+			retry = nil
+			Guild:UpdateSelf()
+		end)
 	end
-	lastEarned = earned
 end
 
 function Guild:OnMessage(prefix, message, _, sender)
@@ -121,6 +143,7 @@ function Guild:OnMessage(prefix, message, _, sender)
 	if not earned or not total or earned < 0 or earned > 10000 then return end
 
 	if account and not account:match("^%w+$") then account = nil end
+	classFile, ver = clean(classFile, ver)
 	remember(name, earned, total, classFile, ver, account)
 
 	-- answer a hello directly, once per person and minute

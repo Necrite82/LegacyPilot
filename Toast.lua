@@ -60,7 +60,7 @@ local function build()
 
 	toast.label = fs(toast, 10, MUTED)
 	toast.label:SetPoint("LEFT", mark, "RIGHT", 9, 0)
-	toast.label:SetText(L.TOAST_LABEL:upper())
+	toast.label:SetText(ns.Upper(L.TOAST_LABEL))
 
 	toast.name = fs(toast, 14, TEXT)
 	toast.name:SetPoint("TOPLEFT", 18, -30)
@@ -100,7 +100,7 @@ local function build()
 	toast:SetScript("OnClick", function()
 		anim:Stop()
 		toast:Hide()
-		ns.UI:Toggle()
+		ns.UI:Open()
 		showNext()
 	end)
 end
@@ -111,6 +111,8 @@ local function play()
 end
 
 showNext = function()
+	-- not over a fight: it would sit in the middle of the screen and catch clicks
+	if InCombatLockdown and InCombatLockdown() then return end
 	local item = table.remove(queue, 1)
 	if not item then return end
 	if not toast then build() end
@@ -139,6 +141,10 @@ function ns:ShowToast(name, points)
 	if ns.db and ns.db.toast == false then return end
 	queue[#queue + 1] = { name = name, points = points }
 	if not (toast and toast:IsShown()) then showNext() end
+end
+
+function ns:ToastAfterCombat()
+	if #queue > 0 and not (toast and toast:IsShown()) then C_Timer.After(1, showNext) end
 end
 
 function ns:OnChallengeEarned(id)
