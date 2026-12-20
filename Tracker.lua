@@ -51,7 +51,7 @@ local function onClick(row)
 	if data.zone then
 		ns.MapView:OpenZone(data.zone.map)
 	else
-		ns.UI:Toggle()
+		ns.UI:Open()
 	end
 end
 

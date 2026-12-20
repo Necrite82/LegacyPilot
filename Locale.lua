@@ -77,6 +77,8 @@ local L = {
 	MAP_WORLD      = "World map",
 	MAP_PICK       = "Pick a marker on the map",
 	MAP_ALL_DONE   = "Everything here is explored",
+	MAP_NO_SPOTS   = "No marked places for this challenge",
+	NO_GUILD       = "You are not in a guild.",
 	MAP_ZONES      = "Pick a zone",
 	MAP_ZONE_HINT  = "Click: pick another zone",
 	MAP_OPEN_COUNT = "%d open",
@@ -205,6 +207,8 @@ if GetLocale() == "deDE" then
 	L.MAP_WORLD    = "Weltkarte"
 	L.MAP_PICK     = "Wähle eine Markierung auf der Karte"
 	L.MAP_ALL_DONE = "Hier ist alles erforscht"
+	L.MAP_NO_SPOTS = "Für diese Herausforderung sind keine Orte bekannt"
+	L.NO_GUILD     = "Du bist in keiner Gilde."
 	L.MAP_ZONES    = "Zone wählen"
 	L.MAP_ZONE_HINT = "Klick: andere Zone wählen"
 	L.MAP_OPEN_COUNT = "%d offen"
@@ -257,3 +261,16 @@ if GetLocale() == "deDE" then
 end
 
 ns.L = L
+
+-- Lua only knows ASCII letters: "Nächster Schritt" in capitals and a search for "östliche" need these too
+local PAIRS = { ["ä"] = "Ä", ["ö"] = "Ö", ["ü"] = "Ü", ["é"] = "É", ["è"] = "È", ["à"] = "À", ["ñ"] = "Ñ", ["ó"] = "Ó", ["í"] = "Í", ["á"] = "Á", ["ú"] = "Ú" }
+function ns.Upper(value)
+	value = value:gsub("[a-z]", string.upper)
+	for small, big in pairs(PAIRS) do value = value:gsub(small, big) end
+	return value
+end
+function ns.Lower(value)
+	value = value:gsub("[A-Z]", string.lower)
+	for small, big in pairs(PAIRS) do value = value:gsub(big, small) end
+	return value
+end

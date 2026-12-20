@@ -134,11 +134,22 @@ end
 
 -- Every exploration step of every challenge, grouped by the zone it's in.
 -- zones[map] = { name, title (challenge), open, steps = { {name, done, map, x, y}, ... } }
-local cachedIndex, cachedAt = nil, 0
+local cachedIndex, cachedAt, stale, again = nil, 0, false, false
+
+-- something was discovered: the list is read anew, though not more often than every second and a half
+function Explore:Forget() stale = true end
 
 function Explore:ZoneIndex()
 	-- the window asks for this on every refresh, a few seconds old is fine
-	if cachedIndex and GetTime() - cachedAt < 5 then return cachedIndex end
+	local age = GetTime() - cachedAt
+	if cachedIndex and (age < 1.5 or not stale and age < 5) then
+		if stale and not again then
+			again = true
+			C_Timer.After(1.6, function() again = false; ns:QueueRefresh() end)
+		end
+		return cachedIndex
+	end
+	stale = false
 	local zones = {}
 	for _, category in ipairs(GetCategoryList() or {}) do
 		for i = 1, (GetCategoryNumAchievements(category)) or 0 do
@@ -174,6 +185,18 @@ function Explore:ZoneIndex()
 	end
 	cachedIndex, cachedAt = zones, GetTime()
 	return zones
+end
+
+-- brings the steps of an open map up to date; true when one of them is new
+function Explore:UpdateSteps(steps)
+	local changed = false
+	local zones = self:ZoneIndex()
+	for _, step in ipairs(steps or {}) do
+		local zone = step.map and zones[step.map]
+		local known = zone and zone.seen[norm(step.name)]
+		if known and known.done and not step.done then step.done, changed = true, true end
+	end
+	return changed
 end
 
 -- One line in chat when you log in or enter a zone that still has unexplored
@@ -217,7 +240,7 @@ function Explore:SetWaypoint(map, x, y, title)
 end
 
 function Explore:OpenMap(map)
-	if not map then return end
+	if not map or ns.Blocked() then return end
 	if OpenWorldMap then
 		OpenWorldMap(map)
 	elseif WorldMapFrame then

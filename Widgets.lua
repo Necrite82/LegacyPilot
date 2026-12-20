@@ -127,3 +127,10 @@ function ns.SetWow(on)
 	ns.wow = on or nil
 	for _, b in ipairs(ns.buttons or {}) do ns.RedButton(b, on, on and b.pressed) end
 end
+
+-- Blizzard's windows can't be opened by an addon in combat. True when it said so.
+function ns.Blocked()
+	if not (InCombatLockdown and InCombatLockdown()) then return false end
+	if UIErrorsFrame and ERR_NOT_IN_COMBAT then UIErrorsFrame:AddMessage(ERR_NOT_IN_COMBAT, 1, 0.3, 0.3) end
+	return true
+end

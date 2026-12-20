@@ -163,4 +163,81 @@ assert(frame.wow, "And to Blizzard's frame again")
 
 assert(UI.Pages.gilde[1] == "people" and UI.Pages.einstellungen == "settings", "Slash words for the pages")
 
+-- 2.0.2: searching on the first page, an account without Legacy, the classic window and its settings, capitals
+UI:OpenArea("now")
+frame.search.text = "feralas"
+UI:Update()
+assert(names():find("Erforscht Feralas", 1, true) and not names():find(L.NOW_EMPTY, 1, true), "The search looks through all open challenges")
+frame.search.text = "gibtesnicht"
+UI:Update()
+assert(#rows() == 0 and frame.empty.shown and frame.empty.text == L.NO_MATCH, "and says when there is nothing")
+frame.search.text = ""
+ns.Data.IsUnlocked = function() return false end
+UI:OpenArea("now")
+assert(#rows() == 0 and frame.empty.text == L.LOCKED and LegacyPilotAreaTab1:IsShown(), "Locked, but with its tabs")
+UI:OpenArea("explore")
+assert(names():find("Durotar", 1, true), "Exploring works without Legacy points")
+ns.Data.IsUnlocked = function() return true end
+ns.db.layout = "classic"
+UI:ApplyLayout()
+UI.settings = true
+UI:Update()
+assert(rows()[1].key == "settings", "The classic window shows the settings")
+UI:OpenArea("week", "raids")
+assert(rows()[1].key == "week:now", "and the page a command asks for")
+ns.db.layout = nil
+UI:ApplyLayout()
+UI:Toggle()
+UI:Open()
+assert(frame:IsShown())
+UI:Open()
+assert(frame:IsShown(), "Open never closes")
+assert(ns.Upper("Nächster Schritt") == "NÄCHSTER SCHRITT" and ns.Lower("Östliche") == "östliche")
+
+-- guild: nothing that could not be sent gets lost, foreign data is cleaned
+do
+	local now, inside, sent, timers, earned = 1000, false, {}, {}, 4
+	local saved = { GetTime, time, IsInInstance, C_Timer, C_ChatInfo, IsInGuild, GetGuildInfo, UnitName, Ambiguate, strsplit, UnitClass }
+	GetTime, time = function() return now end, function() return now end
+	IsInInstance, IsInGuild, GetGuildInfo = function() return inside end, function() return true end, function() return "Gilde" end
+	UnitName, UnitClass, Ambiguate = function() return "Ich" end, function() return "Magier", "MAGE" end, function(name) return name end
+	strsplit = function(_, text)
+		local parts = {}
+		for part in (text .. ":"):gmatch("([^:]*):") do parts[#parts + 1] = part end
+		return (unpack or table.unpack)(parts, 1, 7)
+	end
+	C_Timer = { After = function(wait, fn) timers[#timers + 1] = { now + wait, fn } end }
+	C_ChatInfo = { SendAddonMessage = function(_, text) sent[#sent + 1] = text end }
+	local function run(seconds)
+		for _ = 1, seconds do
+			now = now + 1
+			for i = #timers, 1, -1 do
+				if timers[i][1] <= now then table.remove(timers, i)[2]() end
+			end
+		end
+	end
+	local data, guild = ns.Data.GetAccountPoints, ns.Guild
+	ns.Data.GetAccountPoints = function() return earned, 65 end
+	ns.db.guild, ns.db.chars = {}, ns.db.chars or {}
+	assert(loadfile("Guild.lua"))("LegacyPilot", ns)
+	ns.Guild:Init()
+	run(13)
+	assert(#sent == 1 and sent[1]:find("^H:1:4:"), "Hello after the login")
+	earned = 5; ns.Guild:UpdateSelf(); run(10)
+	earned = 6; ns.Guild:UpdateSelf()
+	assert(#sent == 1); run(140)
+	assert(sent[#sent]:find("^D:1:6:"), "Two gains in a minute: the last number arrives")
+	inside = true; earned = 8; ns.Guild:UpdateSelf(); run(200)
+	local before = #sent
+	inside = false; run(70)
+	assert(#sent == before + 1 and sent[#sent]:find("^D:1:8:"), "Points from the dungeon arrive after it")
+	ns.UI = nil
+	ns.Guild:OnMessage("LegacyPilot", "D:1:5:10", "GUILD", "Fremd")
+	ns.Guild:OnMessage("LegacyPilot", "D:1:5:10:HACKER:|cffff0000x|r:abc", "GUILD", "Anders")
+	local list = ns.db.guild.Gilde
+	assert(list.Fremd.class == nil and list.Anders.class == nil and list.Anders.version == nil, "No colour codes and made-up classes")
+	ns.UI, ns.Guild, ns.Data.GetAccountPoints = UI, guild, data
+	GetTime, time, IsInInstance, C_Timer, C_ChatInfo, IsInGuild, GetGuildInfo, UnitName, Ambiguate, strsplit, UnitClass = (unpack or table.unpack)(saved, 1, 11)
+end
+
 print("PASS: LegacyPilot window")

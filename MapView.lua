@@ -117,15 +117,15 @@ local function selectStep(step)
 		if m:IsShown() then
 			local on = m.step == step
 			m.fill:SetVertexColor(unpack(on and BRASS or PATINA))
-			m:SetScale(on and 1.35 or 1)
 		end
 	end
+	sizeMarkers() -- the chosen one is drawn larger
 	if step then
 		frame.stepName:SetText(step.name)
 		frame.coords:SetText(("%.1f  ·  %.1f"):format(step.x * 100, step.y * 100))
 		frame.waypoint:Show()
 	else
-		frame.stepName:SetText(state.open > 0 and L.MAP_PICK or L.MAP_ALL_DONE)
+		frame.stepName:SetText(state.open > 0 and L.MAP_PICK or state.known == 0 and L.MAP_NO_SPOTS or L.MAP_ALL_DONE)
 		frame.coords:SetText("")
 		frame.waypoint:Hide()
 	end
@@ -153,8 +153,9 @@ local function drawMarkers(layer)
 		return m
 	end)
 
-	state.open = 0
+	state.open, state.known = 0, 0
 	for _, step in ipairs(state.steps) do
+		if step.map == state.map then state.known = state.known + 1 end
 		if not step.done and step.map == state.map then
 			state.open = state.open + 1
 			local m = get()
@@ -193,9 +194,11 @@ end
 function sizeMarkers()
 	local s = 1 / frame.canvas:GetScale()
 	for _, m in ipairs(frame.markers or {}) do
-		m:SetSize(20 * s, 20 * s)
-		m.edge:SetSize(14 * s, 14 * s)
-		m.fill:SetSize(10 * s, 10 * s)
+		-- larger pictures, not SetScale: that would move the marker as well
+		local big = m.step ~= nil and m.step == state.selected and s * 1.35 or s
+		m:SetSize(20 * big, 20 * big)
+		m.edge:SetSize(14 * big, 14 * big)
+		m.fill:SetSize(10 * big, 10 * big)
 	end
 	frame.player:SetSize(9 * s, 9 * s)
 end
@@ -421,6 +424,15 @@ function MapView:Open(map, steps, selected, title)
 	updatePlayer()
 	frame:Show()
 	frame:Raise()
+end
+
+-- walking with the map open: a discovered area loses its marker and its piece of the map appears
+function MapView:Refresh()
+	if not frame or not frame.ready or not frame:IsShown() or not state.layer then return end
+	if not ns.Explore:UpdateSteps(state.steps) then return end
+	drawExplored(state.map, state.layer)
+	drawMarkers(state.layer)
+	selectStep(state.selected and not state.selected.done and state.selected or nil)
 end
 
 ----------------------------------------------------------------------

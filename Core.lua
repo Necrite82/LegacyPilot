@@ -41,6 +41,7 @@ function ns:Refresh()
 		self.UI:Update()
 	end
 	self.Tracker:Update()
+	if self.MapView and self.MapView.Refresh then self.MapView:Refresh() end
 end
 
 events:SetScript("OnEvent", function(_, event, ...)
@@ -77,6 +78,7 @@ events:SetScript("OnEvent", function(_, event, ...)
 		listen("UPDATE_INSTANCE_INFO")
 		listen("UPDATE_FACTION")
 		listen("CHAT_MSG_ADDON")
+		listen("PLAYER_REGEN_ENABLED")
 		listen("ZONE_CHANGED")
 		listen("ZONE_CHANGED_INDOORS")
 		listen("ZONE_CHANGED_NEW_AREA")
@@ -99,6 +101,9 @@ events:SetScript("OnEvent", function(_, event, ...)
 			ns:QueueRefresh()
 		end
 
+	elseif event == "PLAYER_REGEN_ENABLED" then
+		ns:ToastAfterCombat()
+
 	elseif event == "CHAT_MSG_ADDON" then
 		ns.Guild:OnMessage(...)
 
@@ -106,6 +111,11 @@ events:SetScript("OnEvent", function(_, event, ...)
 		local id, alreadyEarned = ...
 		ns:Announce(id, alreadyEarned)
 		if not alreadyEarned then ns:OnChallengeEarned(id) end
+		ns.Explore:Forget()
+		ns:QueueRefresh()
+
+	elseif event == "CRITERIA_UPDATE" then
+		ns.Explore:Forget()
 		ns:QueueRefresh()
 
 	else
