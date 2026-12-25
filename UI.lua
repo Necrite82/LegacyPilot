@@ -106,10 +106,16 @@ local function moveGroup(name, step)
 	-- keep groups that aren't on screen right now (other tab, search) where they were
 	local seen = {}
 	for _, value in ipairs(order) do seen[value] = true end
+	local merged, n = {}, 0
 	for _, value in ipairs(ns.db.groupOrder) do
-		if not seen[value] then order[#order + 1] = value end
+		if seen[value] then
+			n = n + 1
+			value = order[n]
+		end
+		merged[#merged + 1] = value
 	end
-	ns.db.groupOrder = order
+	for i = n + 1, #order do merged[#merged + 1] = order[i] end
+	ns.db.groupOrder = merged
 	UI:Update()
 end
 
@@ -156,7 +162,7 @@ end
 
 local function previewReward(button)
 	local r = button.reward
-	if not IsModifiedClick("DRESSUP") then return end
+	if not IsModifiedClick("DRESSUP") or ns.Blocked() then return end
 	if r.itemID and DressUpItemLink then
 		DressUpItemLink("item:" .. r.itemID)
 	elseif r.mountID and DressUpMount then
@@ -338,7 +344,7 @@ local function onRowClick(row)
 		return
 	end
 	if data.kind == "step" then
-		if data.map then ns.MapView:Open(data.map, data.steps, data, data.title) end
+		if data.map and not data.done then ns.MapView:Open(data.map, data.steps, data, data.title) end
 		return
 	end
 	if data.kind ~= "challenge" and data.kind ~= "next" then return end
@@ -423,6 +429,7 @@ local function createRow(row)
 		local id = self:GetParent().data.id
 		ns.db.favorites[id] = not ns.db.favorites[id] or nil
 		UI:Update()
+		ns.Tracker:Update()
 	end)
 	row.star:SetPoint("RIGHT", -40, 0)
 
@@ -961,17 +968,14 @@ local function addDetails(rows, challenge)
 	if challenge.id ~= UI.openChallenge or detailsShown then return end
 	detailsShown = true
 
-	local firstMap
+	local firstMap, doneMap
 	local steps = {}
 	for i = 1, GetAchievementNumCriteria(challenge.id) or 0 do
 		local label, criteriaType, completed, have, need, _, _, assetID = GetAchievementCriteriaInfo(challenge.id, i)
 		if label and label ~= "" then
-			local map, x, y
-			if not completed then
-				-- 43 = explore area, its asset is the map piece that gets uncovered
-				map, x, y = ns.Explore:Spot(criteriaType == 43 and assetID or nil, label)
-			end
-			firstMap = firstMap or map
+			-- 43 = explore area, its asset is the map piece that gets uncovered
+			local map, x, y = ns.Explore:Spot(criteriaType == 43 and assetID or nil, label)
+			if completed then doneMap = doneMap or map else firstMap = firstMap or map end
 			local step = { kind = "step", name = label, done = completed, have = have, need = need, map = map, x = x, y = y, steps = steps, title = challenge.name }
 			steps[#steps + 1] = step
 			rows[#rows + 1] = step
@@ -979,7 +983,7 @@ local function addDetails(rows, challenge)
 	end
 	rows[#rows + 1] = {
 		kind = "actions", id = challenge.id, steps = steps, title = challenge.name,
-		map = firstMap or ns.Explore:ZoneFor(challenge.name, challenge.description),
+		map = firstMap or doneMap or ns.Explore:ZoneFor(challenge.name, challenge.description),
 	}
 end
 
@@ -1405,6 +1409,7 @@ function UI:ApplyLayout()
 	frame.scrollBox:SetPoint("TOPLEFT", 16, PLACES.list[i])
 	frame.scrollBox:SetPoint("BOTTOMRIGHT", -26, 44)
 	frame:SetClampRectInsets(0, 0, wow and 22 or 0, wow and -32 or 0)
+	frame:SetResizeBounds(wow and WOW_WIDTH or MIN_W, MIN_H, MAX_W, MAX_H)
 	if wow and frame:GetWidth() < WOW_WIDTH then frame:SetWidth(WOW_WIDTH) end
 	if frame:IsShown() then updateTrack() end
 end
@@ -1532,6 +1537,7 @@ local function settingsRows()
 			UI.settings = nil
 			UI:ApplyLayout()
 			UI:Update()
+			if not wowLayout() then ns.Print(L.LAYOUT_BACK) end
 		end,
 	}
 	rows[#rows + 1] = { kind = "task", name = L.TEST_TOAST, sub = L.CLICK_RUN, onClick = function()
@@ -1621,17 +1627,19 @@ local function wowRows(open, done, chars, query, locked)
 	return nowRows(open), false
 end
 
+-- the list stays where you scrolled to, but another page starts at its top
+local lastPage
+local function fill(rows)
+	local area = areaOf(UI.area or "now")
+	local page = UI.settings and "settings" or frame.wow and area.key .. ":" .. (subOf(area) or "") or currentTab
+	frame.scrollBox:SetDataProvider(CreateDataProvider(rows), page == lastPage and ScrollBoxConstants.RetainScrollPosition or nil)
+	lastPage = page
+end
+
 function UI:Update()
 	if not frame or not frame:IsShown() then return end
 
 	local locked = not ns.Data:IsUnlocked()
-	if locked and not frame.wow then
-		frame.scrollBox:SetDataProvider(CreateDataProvider({}))
-		frame.empty:SetText(L.LOCKED)
-		frame.empty:Show()
-		return
-	end
-
 	if not locked then updateSummary() end
 
 	local query = ns.Lower(strtrim(frame.search:GetText() or ""))
@@ -1661,7 +1669,7 @@ function UI:Update()
 	if frame.wow then
 		detailsShown = false
 		local rows, empty, why = wowRows(open, done, chars, searching and query or nil, locked)
-		frame.scrollBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
+		fill(rows)
 		frame.empty:SetText(why == L.LOCKED and why or searching and L.NO_MATCH or why or L.NOTHING_OPEN)
 		frame.empty:SetShown(empty)
 		return
@@ -1700,9 +1708,11 @@ function UI:Update()
 	else
 		rows = grouped(done, false)
 	end
-	frame.scrollBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
+	fill(rows)
 
-	if searching then
+	if locked then
+		frame.empty:SetText(L.LOCKED)
+	elseif searching then
 		frame.empty:SetText(L.NO_MATCH)
 	else
 		frame.empty:SetText(currentTab == "open" and L.NOTHING_OPEN or L.NOTHING_DONE)

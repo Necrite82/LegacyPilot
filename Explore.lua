@@ -215,6 +215,8 @@ end
 
 -- the zone you're standing in (walks up from sub maps like caves or cities)
 function Explore:CurrentZone()
+	-- a battleground belongs to the zone its entrance is in, but you are not there
+	if IsInInstance() then return end
 	local map = C_Map.GetBestMapForUnit("player")
 	while map do
 		local info = C_Map.GetMapInfo(map)
@@ -237,14 +239,4 @@ function Explore:SetWaypoint(map, x, y, title)
 	if C_SuperTrack then C_SuperTrack.SetSuperTrackedUserWaypoint(true) end
 	ns.Print(L.WAYPOINT_SET:format(title))
 	return true
-end
-
-function Explore:OpenMap(map)
-	if not map or ns.Blocked() then return end
-	if OpenWorldMap then
-		OpenWorldMap(map)
-	elseif WorldMapFrame then
-		ShowUIPanel(WorldMapFrame)
-		WorldMapFrame:SetMapID(map)
-	end
 end

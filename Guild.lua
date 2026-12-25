@@ -21,7 +21,9 @@ local FORGET_AFTER = 30 * 86400
 local lastAnswer = {}
 local lastBroadcast = 0
 local lastSent -- the points the guild knows about
-local greeted, retry
+local ready, retry
+local greetedGuild -- the guild that got our hello
+local askedAt -- when it went out, answers come as a whisper
 
 local function version()
 	local getMeta = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
@@ -67,8 +69,8 @@ end
 
 local function send(kind, channel, target)
 	if not canSend() then return false end
-	pcall(C_ChatInfo.SendAddonMessage, PREFIX, payload(kind), channel, target)
-	return true
+	local ok, result = pcall(C_ChatInfo.SendAddonMessage, PREFIX, payload(kind), channel, target)
+	return ok and result == 0
 end
 
 -- What others send ends up in our window: only real class names, and no colour codes or pictures in the version.
@@ -102,13 +104,17 @@ function Guild:Init()
 		end
 	end
 
+	-- up to 2.0.2 the own line was saved without the surname, next to the one with it
+	local full, first = ns.Data:PlayerName()
+	if full ~= first then
+		for _, list in pairs(ns.db.guild) do
+			if list[first] and list[first].account == accountTag() then list[first] = nil end
+		end
+	end
+
 	-- wait until the guild roster is there, then say hello
 	C_Timer.After(12, function()
-		greeted = true
-		if send("H", "GUILD") then
-			lastSent = ns.Data:GetAccountPoints()
-			lastBroadcast = GetTime()
-		end
+		ready = true
 		self:UpdateSelf()
 	end)
 end
@@ -116,13 +122,18 @@ end
 function Guild:UpdateSelf()
 	local earned, total = ns.Data:GetAccountPoints()
 	local _, classFile = UnitClass("player")
-	remember(UnitName("player"), earned, total, classFile, version(), accountTag())
+	remember(ns.Data:PlayerName(), earned, total, classFile, version(), accountTag())
 
 	-- points went up: let the others know, but not more than once a minute. In a dungeon nothing can be sent;
 	-- whatever did not go out is tried again until it did.
-	if not greeted or earned == lastSent or not IsInGuild() then return end
-	if GetTime() - lastBroadcast > 60 and send("D", "GUILD") then
-		lastSent, lastBroadcast = earned, GetTime()
+	if not ready or not IsInGuild() then return end
+	local guild = guildKey()
+	-- a guild that doesn't know us yet gets a hello, only that makes the others answer
+	local hello = guild ~= greetedGuild
+	if earned == lastSent and not hello then return end
+	if guild and (not greetedGuild or GetTime() - lastBroadcast > 60) and send(hello and "H" or "D", "GUILD") then
+		lastSent, lastBroadcast, greetedGuild = earned, GetTime(), guild
+		if hello then askedAt = GetTime() end
 	elseif not retry then
 		retry = true
 		C_Timer.After(65, function()
@@ -132,15 +143,24 @@ function Guild:UpdateSelf()
 	end
 end
 
-function Guild:OnMessage(prefix, message, _, sender)
+-- plain digits only: tonumber also takes things like 1e999
+local function points(text)
+	return text and #text <= 5 and text:match("^%d+$") and tonumber(text)
+end
+
+function Guild:OnMessage(prefix, message, channel, sender)
 	if prefix ~= PREFIX or not message then return end
 	local name = Ambiguate(sender or "", "none")
-	if name == "" or name == UnitName("player") then return end
+	if name == "" or name == ns.Data:PlayerName() then return end
 
 	local kind, proto, earned, total, classFile, ver, account = strsplit(":", message)
 	if proto ~= PROTOCOL or (kind ~= "H" and kind ~= "D") then return end
-	earned, total = tonumber(earned), tonumber(total)
-	if not earned or not total or earned < 0 or earned > 10000 then return end
+	-- anybody can whisper: that only counts as an answer to our own hello
+	if channel ~= "GUILD" then
+		if channel ~= "WHISPER" or kind ~= "D" or not askedAt or GetTime() - askedAt > 60 then return end
+	end
+	earned, total = points(earned), points(total)
+	if not earned or not total or earned > 10000 or total > 10000 then return end
 
 	if account and not account:match("^%w+$") then account = nil end
 	classFile, ver = clean(classFile, ver)
@@ -149,7 +169,11 @@ function Guild:OnMessage(prefix, message, _, sender)
 	-- answer a hello directly, once per person and minute
 	if kind == "H" and GetTime() - (lastAnswer[name] or 0) > 60 then
 		lastAnswer[name] = GetTime()
-		send("D", "WHISPER", sender)
+		if not send("D", "WHISPER", sender) then
+			-- in a dungeon right now: tell the guild afterwards
+			lastSent = nil
+			self:UpdateSelf()
+		end
 	end
 
 	if ns.UI then ns.UI:Update() end

@@ -18,7 +18,7 @@ local MAX_FAVORITES = 3
 
 local frame
 local rows = {}
-local fighting = false
+local fighting = InCombatLockdown and InCombatLockdown() or false -- true after a /reload in a fight
 
 local function text(parent, size, color)
 	local fs = parent:CreateFontString(nil, "OVERLAY")

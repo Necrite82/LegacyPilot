@@ -78,6 +78,7 @@ events:SetScript("OnEvent", function(_, event, ...)
 		listen("UPDATE_INSTANCE_INFO")
 		listen("UPDATE_FACTION")
 		listen("CHAT_MSG_ADDON")
+		listen("PLAYER_GUILD_UPDATE")
 		listen("PLAYER_REGEN_ENABLED")
 		listen("ZONE_CHANGED")
 		listen("ZONE_CHANGED_INDOORS")
@@ -135,11 +136,13 @@ SlashCmdList.LEGACYPILOT = function(msg)
 	elseif msg == "hints" then
 		ns.db.hints = ns.db.hints == false
 		ns.Print(L.HINTS_OPTION .. ": " .. (ns.db.hints and L.ON or L.OFF))
+		ns.UI:Update()
 	elseif msg == "map" then
 		ns.MapView:OpenHere()
 	elseif msg == "toast" then
 		ns.db.toast = not ns.db.toast
 		ns.Print(L.TOAST_OPTION .. ": " .. (ns.db.toast and L.ON or L.OFF))
+		ns.UI:Update()
 	elseif msg == "test" then
 		local saved = ns.db.toast
 		ns.db.toast = true
@@ -147,10 +150,12 @@ SlashCmdList.LEGACYPILOT = function(msg)
 		ns.db.toast = saved
 	elseif msg == "tracker" then
 		ns.Tracker:Toggle()
+		ns.UI:Update()
 	elseif msg == "tracker reset" then
 		ns.Tracker:Reset()
 	elseif msg == "minimap" then
 		ns:ToggleMinimapButton()
+		ns.UI:Update()
 	elseif ns.UI.Pages[msg] then
 		local page = ns.UI.Pages[msg]
 		if page == "settings" then

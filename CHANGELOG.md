@@ -1,3 +1,17 @@
+# 2.0.3
+
+- Eastern Plaguelands: all 22 markers and waypoints were 250 to 550 yards off, they sit on their areas now. Kharanos too
+- Undercity and Timbermaw Hold have a place on the map, so Tirisfal and Azshara no longer count as explored while one of them is missing
+- characters are saved with their surname: two characters with the same first name no longer overwrite each other, and you are listed once on the guild board
+- guild board: a dungeon, a full chat channel or a new guild no longer swallow your points. Strangers can't whisper themselves onto the board
+- the guild message is not sent when you enter a dungeon right after a challenge
+- points you only planned in Blizzard's window count once you confirm them
+- the "World map" button in the map window is gone: it could make WoW block its own world map in combat
+- a star shows up in the tracker at once, moving a group keeps the order of the ones you don't see, another page starts at its top
+- classic window: a note tells you how to get back to the settings, and it works without Legacy points
+- a done exploration challenge opens its map, the zone list scrolls, a battleground gives no hint for the zone around it
+- smaller things: toasts wait for each other, the window width of 560 is the real minimum, settings follow the slash commands
+
 # 2.0.2
 
 - map: the marker you click stays where it is, it used to jump away from the area
