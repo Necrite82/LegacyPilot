@@ -6,6 +6,7 @@
 - guild board: a dungeon, a full chat channel or a new guild no longer swallow your points. Strangers can't whisper themselves onto the board
 - the guild message is not sent when you enter a dungeon right after a challenge
 - points you only planned in Blizzard's window count once you confirm them
+- the "World map" button in the map window is gone: it could make WoW block its own world map in combat
 - a star shows up in the tracker at once, moving a group keeps the order of the ones you don't see, another page starts at its top
 - classic window: a note tells you how to get back to the settings, and it works without Legacy points
 - a done exploration challenge opens its map, the zone list scrolls, a battleground gives no hint for the zone around it
