@@ -144,7 +144,10 @@ function ns:ShowToast(name, points)
 end
 
 function ns:ToastAfterCombat()
-	if #queue > 0 and not (toast and toast:IsShown()) then C_Timer.After(1, showNext) end
+	if #queue == 0 then return end
+	C_Timer.After(1, function()
+		if not (toast and toast:IsShown()) then showNext() end
+	end)
 end
 
 function ns:OnChallengeEarned(id)

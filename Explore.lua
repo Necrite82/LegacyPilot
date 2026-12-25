@@ -215,6 +215,8 @@ end
 
 -- the zone you're standing in (walks up from sub maps like caves or cities)
 function Explore:CurrentZone()
+	-- a battleground belongs to the zone its entrance is in, but you are not there
+	if IsInInstance() then return end
 	local map = C_Map.GetBestMapForUnit("player")
 	while map do
 		local info = C_Map.GetMapInfo(map)

@@ -31,7 +31,8 @@ function Data:GetCharacterPoints()
 	local configID = C_Traits.GetConfigIDByTreeID(TREE)
 	if not configID then return end
 
-	local info = C_Traits.GetTreeCurrencyInfo(configID, TREE, false)
+	-- true: points that are only planned in Blizzard's window don't count until they are confirmed
+	local info = C_Traits.GetTreeCurrencyInfo(configID, TREE, true)
 	info = info and info[1]
 	if not info then return end
 
@@ -49,17 +50,24 @@ function Data:GetTreeSpending()
 	local list = {}
 	for _, tree in ipairs(TREES) do
 		local configID = C_Traits.GetConfigIDByTreeID(tree.id)
-		local info = configID and C_Traits.GetTreeCurrencyInfo(configID, tree.id, false)
+		local info = configID and C_Traits.GetTreeCurrencyInfo(configID, tree.id, true)
 		info = info and info[1]
 		list[#list + 1] = { name = _G[tree.name] or tree.name, spent = info and info.spentInTree or 0 }
 	end
 	return list
 end
 
+local asked = {}
 local function rewardName(reward)
 	if reward.name then return reward.name end
 	if reward.itemID then
-		return C_Item.GetItemNameByID(reward.itemID)
+		local name = C_Item.GetItemNameByID(reward.itemID)
+		if not name and not asked[reward.itemID] and Item and Item.CreateFromItemID then
+			-- the client has not seen this item yet: show its name once it is there
+			asked[reward.itemID] = true
+			Item:CreateFromItemID(reward.itemID):ContinueOnItemLoad(function() ns:QueueRefresh() end)
+		end
+		return name
 	end
 	if reward.mountID and C_MountJournal then
 		return (C_MountJournal.GetMountInfoByID(reward.mountID))
@@ -112,7 +120,11 @@ function Data:GetRewards()
 	return list, current
 end
 
+-- quest lines with several ways to finish, one is enough: "0/18" would say nothing
+local ONE_OF_MANY = { [62054] = true, [64014] = true }
+
 local function getProgress(id)
+	if ONE_OF_MANY[id] then return end
 	local count = GetAchievementNumCriteria(id) or 0
 	if count == 0 then return end
 
@@ -231,11 +243,23 @@ local function classProgress(classFile)
 	return done, total
 end
 
+-- Characters in Forever have a surname: UnitName gives it as the second value,
+-- messages from the guild come with "First Last".
+local separators = Constants and Constants.CharacterNameSeparatorConsts
+local SEPARATOR = separators and separators.CHARACTERNAME_SURNAME_SEPARATOR or " "
+
+function Data:PlayerName()
+	local name, surname = UnitName("player")
+	if name and surname and surname ~= "" then return name .. SEPARATOR .. surname, name end
+	return name, name
+end
+
 -- Called on login and whenever something changes. This is what fills the
 -- "Characters" tab, so every alt needs to log in once to show up there.
 function Data:Snapshot()
 	local db = ns.db
-	local name, realm = UnitName("player"), GetNormalizedRealmName()
+	local name, first = self:PlayerName()
+	local realm = GetNormalizedRealmName()
 	if not db or not name or not realm then return end
 
 	local _, classFile = UnitClass("player")
@@ -244,6 +268,14 @@ function Data:Snapshot()
 
 	-- Forever has no realms, GetNormalizedRealmName() comes back empty there
 	local key = realm ~= "" and (name .. "-" .. realm) or name
+	if first ~= name then
+		-- up to 2.0.2 the surname was missing
+		local old = realm ~= "" and (first .. "-" .. realm) or first
+		if db.chars[old] and db.chars[old].class == classFile then
+			db.chars[key] = db.chars[key] or db.chars[old]
+			db.chars[old] = nil
+		end
+	end
 	local entry = db.chars[key] or {}
 	entry.name = name
 	entry.class = classFile

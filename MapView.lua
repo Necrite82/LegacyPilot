@@ -483,6 +483,7 @@ function MapView:ZoneMenu(owner)
 	local here = ns.Explore:CurrentZone()
 
 	MenuUtil.CreateContextMenu(owner, function(_, root)
+		root:SetScrollMode(500) -- more than 40 zones don't fit on every screen
 		root:CreateTitle(L.MAP_ZONES)
 		for _, zone in ipairs(sortedZones(state.zones)) do
 			local label = zone.name

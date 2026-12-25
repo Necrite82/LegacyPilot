@@ -123,6 +123,7 @@ local L = {
 	LAYOUT         = "Window layout",
 	LAYOUT_WOW     = "Blizzard frame with tabs",
 	LAYOUT_CLASSIC = "Classic ink and brass",
+	LAYOUT_BACK    = "This window has no gear. /lp settings brings you back to the settings.",
 	SPEND          = "%d free - spend",
 	TEST_TOAST     = "Show a test toast",
 	TRACKER_RESET  = "Put the tracker back",
@@ -253,6 +254,7 @@ if GetLocale() == "deDE" then
 	L.LAYOUT       = "Fensterlayout"
 	L.LAYOUT_WOW   = "Blizzard-Rahmen mit Reitern"
 	L.LAYOUT_CLASSIC = "Klassisch: Tinte und Messing"
+	L.LAYOUT_BACK  = "Dieses Fenster hat kein Zahnrad. Mit /lp einstellungen kommst du zurück zu den Einstellungen."
 	L.SPEND        = "%d frei – ausgeben"
 	L.TEST_TOAST   = "Test-Toast zeigen"
 	L.TRACKER_RESET = "Tracker zurücksetzen"
