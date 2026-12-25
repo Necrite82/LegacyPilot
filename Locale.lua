@@ -74,7 +74,7 @@ local L = {
 	STEP_DONE      = "done",
 	STEP_WAYPOINT  = "Click: show on the map",
 	MAP_SET_WAYPOINT = "Set waypoint",
-	MAP_WORLD      = "World map",
+	MAP_NO_ART     = "The game has no map for this area.",
 	MAP_PICK       = "Pick a marker on the map",
 	MAP_ALL_DONE   = "Everything here is explored",
 	MAP_NO_SPOTS   = "No marked places for this challenge",
@@ -205,7 +205,7 @@ if GetLocale() == "deDE" then
 	L.STEP_DONE    = "erledigt"
 	L.STEP_WAYPOINT = "Klick: auf der Karte zeigen"
 	L.MAP_SET_WAYPOINT = "Wegpunkt setzen"
-	L.MAP_WORLD    = "Weltkarte"
+	L.MAP_NO_ART   = "Für dieses Gebiet hat das Spiel keine Karte."
 	L.MAP_PICK     = "Wähle eine Markierung auf der Karte"
 	L.MAP_ALL_DONE = "Hier ist alles erforscht"
 	L.MAP_NO_SPOTS = "Für diese Herausforderung sind keine Orte bekannt"

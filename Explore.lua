@@ -240,13 +240,3 @@ function Explore:SetWaypoint(map, x, y, title)
 	ns.Print(L.WAYPOINT_SET:format(title))
 	return true
 end
-
-function Explore:OpenMap(map)
-	if not map or ns.Blocked() then return end
-	if OpenWorldMap then
-		OpenWorldMap(map)
-	elseif WorldMapFrame then
-		ShowUIPanel(WorldMapFrame)
-		WorldMapFrame:SetMapID(map)
-	end
-end

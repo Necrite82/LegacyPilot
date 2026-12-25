@@ -4,7 +4,8 @@ local L = ns.L
 -- Small zone map in the LegacyPilot look. Draws the map like Blizzard's world
 -- map does (base tiles + the pieces you've explored on top), so whatever is
 -- still unexplored stays blank. Open steps get a marker; a waypoint is only
--- set when you press the button.
+-- set when you press the button. WorldMapFrame stays untouched: using it from an
+-- addon taints it and the game then blocks the world map in combat.
 
 local MapView = {}
 ns.MapView = MapView
@@ -350,13 +351,11 @@ local function build()
 	frame.coords = fs(frame, 11, MUTED)
 	frame.coords:SetPoint("TOPLEFT", frame.stepName, "BOTTOMLEFT", 0, -2)
 
-	frame.world = ns.CreateButton(frame, L.MAP_WORLD, function() ns.Explore:OpenMap(state.map) end)
-	frame.world:SetPoint("BOTTOMRIGHT", -12, 11)
 	frame.waypoint = ns.CreateButton(frame, L.MAP_SET_WAYPOINT, function()
 		local s = state.selected
 		if s then ns.Explore:SetWaypoint(s.map, s.x, s.y, s.name) end
 	end, { primary = true })
-	frame.waypoint:SetPoint("RIGHT", frame.world, "LEFT", -8, 0)
+	frame.waypoint:SetPoint("BOTTOMRIGHT", -12, 11)
 
 	-- you: a small diamond in your class colour
 	frame.player = frame.canvas:CreateTexture(nil, "OVERLAY", nil, 4)
@@ -396,7 +395,7 @@ function MapView:Open(map, steps, selected, title)
 
 	local layer = (C_Map.GetMapArtLayers(map) or {})[1]
 	if not layer then
-		ns.Explore:OpenMap(map)
+		ns.Print(L.MAP_NO_ART)
 		return
 	end
 
